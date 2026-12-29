@@ -3,72 +3,15 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 gpg_pqc_apdu() {
-    local description="$1"
-    local apdu="$2"
-    local output
-    local response_hex
-
-    apdu="${apdu//[[:space:]]/}"
-    if ! output="$(gpg-connect-agent --hex "SCD APDU --more --exlen=4096 $apdu" /bye 2>&1)"; then
-        fail "GnuPG could not relay $description through scdaemon"
-    fi
-    response_hex="$(gpg_pqc_decode "$output")"
-    [[ "$response_hex" == *9000 ]] || fail "GnuPG APDU $description did not return 9000 (scdaemon output: $output)"
-    printf '%s' "${response_hex%9000}"
+    gpg_apdu "$@"
 }
 
 gpg_pqc_expect_sw() {
-    local description="$1"
-    local expected_sw="$2"
-    local apdu="$3"
-    local output
-    local response_hex
-
-    apdu="${apdu//[[:space:]]/}"
-    output="$(gpg-connect-agent --hex "SCD APDU --more --exlen=4096 $apdu" /bye 2>&1)" || true
-    response_hex="$(gpg_pqc_decode "$output")"
-    [[ "${response_hex: -4}" == "$expected_sw" ]] || fail "GnuPG APDU $description did not return $expected_sw (scdaemon output: $output)"
+    gpg_apdu_expect_sw "$@"
 }
 
 pin_hex() {
     printf '%s' "$1" | od -An -v -tx1 | tr -d '[:space:]'
-}
-
-gpg_pqc_decode() {
-    python3 - "$1" <<'PY'
-import re
-import sys
-
-records = []
-record = bytearray()
-for line in sys.argv[1].splitlines():
-    match = re.match(r"^D\[([0-9A-Fa-f]{4})\] ", line)
-    if not match:
-        continue
-    if int(match.group(1), 16) == 0 and record:
-        records.append(record)
-        record = bytearray()
-    hex_column = line[9:57]
-    record.extend(bytes.fromhex("".join(re.findall(r"[0-9A-Fa-f]{2}", hex_column))))
-
-if record:
-    records.append(record)
-
-encoded = b"".join(records)
-decoded = bytearray()
-offset = 0
-while offset < len(encoded):
-    if encoded[offset] == ord("%"):
-        if offset + 2 >= len(encoded):
-            raise SystemExit("truncated Assuan percent escape")
-        decoded.append(int(encoded[offset + 1:offset + 3], 16))
-        offset += 3
-    else:
-        decoded.append(encoded[offset])
-        offset += 1
-
-sys.stdout.write(decoded.hex())
-PY
 }
 
 printf 'Checking GnuPG card discovery and PQC algorithm information...\n'

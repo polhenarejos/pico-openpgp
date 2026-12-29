@@ -15,7 +15,7 @@ esac
 
 for test_group in "$@"; do
     case "$test_group" in
-        card-status|card-data|key-operations|key-algorithms|pqc) ;;
+        card-status|card-data|key-operations|key-algorithms|librepgp-v5|pqc) ;;
         *) printf 'Unknown GnuPG test group: %s\n' "$test_group" >&2; exit 2 ;;
     esac
     if [[ "$test_group" == 'pqc' ]]; then

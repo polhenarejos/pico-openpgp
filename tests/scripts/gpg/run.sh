@@ -15,16 +15,16 @@ fi
 while (($#)); do
     case "$1" in
         --emulator)
-            (($# >= 2)) || { printf 'Usage: %s [--emulator PATH] [card-status|card-data|key-operations|key-algorithms|pqc ...]\n' "$0" >&2; exit 2; }
+            (($# >= 2)) || { printf 'Usage: %s [--emulator PATH] [card-status|card-data|key-operations|key-algorithms|librepgp-v5|pqc ...]\n' "$0" >&2; exit 2; }
             emulator="$2"
             shift 2
             ;;
-        card-status|card-data|key-operations|key-algorithms|pqc)
+        card-status|card-data|key-operations|key-algorithms|librepgp-v5|pqc)
             selected_tests+=("$1")
             shift
             ;;
         *)
-            printf 'Unknown argument: %s\nUsage: %s [--emulator PATH] [card-status|card-data|key-operations|key-algorithms|pqc ...]\n' "$1" "$0" >&2
+            printf 'Unknown argument: %s\nUsage: %s [--emulator PATH] [card-status|card-data|key-operations|key-algorithms|librepgp-v5|pqc ...]\n' "$1" "$0" >&2
             exit 2
             ;;
     esac
@@ -35,13 +35,22 @@ if ((${#selected_tests[@]} == 0)); then
 else
     requested_tests=("${selected_tests[@]}")
     selected_tests=()
-    for test_name in card-status key-operations key-algorithms card-data pqc; do
+    for test_name in card-status librepgp-v5 key-operations key-algorithms card-data pqc; do
         for requested_test in "${requested_tests[@]}"; do
             if [[ "$requested_test" == "$test_name" ]]; then
                 selected_tests+=("$test_name")
                 break
             fi
         done
+    done
+fi
+
+if ((${#selected_tests[@]} > 1)); then
+    for test_name in "${selected_tests[@]}"; do
+        if [[ "$test_name" == 'librepgp-v5' ]]; then
+            printf 'Run librepgp-v5 by itself; it generates card keys in the shared emulator.\n' >&2
+            exit 2
+        fi
     done
 fi
 

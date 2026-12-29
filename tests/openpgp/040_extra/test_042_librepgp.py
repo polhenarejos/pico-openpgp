@@ -115,6 +115,13 @@ def test_librepgp_eddsa_keygen_import_sign_and_authenticate(card, attribute, cur
         seed = imported.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
         card.cmd_put_data_odd(0x3F, 0xFF, _import_ec_apdu(CRT_SIG, seed))
         imported.public_key().verify(card.cmd_pso(0x9E, 0x9A, message), message)
+        if curve == "ed448":
+            imported_public = card.cmd_get_public_key(1)
+            for seed_length in (56, 58):
+                with pytest.raises(ValueError):
+                    card.cmd_put_data_odd(0x3F, 0xFF, _import_ec_apdu(CRT_SIG, bytes(range(seed_length))))
+                assert card.cmd_get_public_key(1) == imported_public
+                imported.public_key().verify(card.cmd_pso(0x9E, 0x9A, message), message)
 
         card.cmd_put_data(0x00, 0xC3, attribute)
         auth_public = public_key_type.from_public_bytes(_parse_ec_point(card.cmd_genkey(3)))
