@@ -23,10 +23,12 @@ extern const uint8_t algorithm_attr_bp256r1[];
 extern const uint8_t algorithm_attr_bp384r1[];
 extern const uint8_t algorithm_attr_bp512r1[];
 extern const uint8_t algorithm_attr_cv25519[];
+extern const uint8_t algorithm_attr_cv25519_modern[];
 extern const uint8_t algorithm_attr_x448[];
 extern const uint8_t algorithm_attr_rsa2k[];
 extern const uint8_t algorithm_attr_rsa4096[];
 #ifdef MBEDTLS_EDDSA_C
 extern const uint8_t algorithm_attr_ed25519[];
+extern const uint8_t algorithm_attr_ed25519_modern[];
 extern const uint8_t algorithm_attr_ed448[];
 #endif

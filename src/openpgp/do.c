@@ -273,6 +273,13 @@ const uint8_t algorithm_attr_x448[] = {
     0x2b, 0x65, 0x6f
 };
 
+const uint8_t algorithm_attr_cv25519_modern[] = {
+    4,
+    ALGO_ECDH,
+    /* Modern OID of Curve25519 */
+    0x2b, 0x65, 0x6e
+};
+
 const uint8_t algorithm_attr_rsa1k[] = {
     6,
     ALGO_RSA,
@@ -360,6 +367,12 @@ const uint8_t algorithm_attr_ed25519[] = {
     0x2b, 0x06, 0x01, 0x04, 0x01, 0xda, 0x47, 0x0f, 0x01
 };
 
+const uint8_t algorithm_attr_ed25519_modern[] = {
+    4,
+    ALGO_EDDSA,
+    0x2b, 0x65, 0x70
+};
+
 const uint8_t algorithm_attr_ed448[] = {
     4,
     ALGO_EDDSA,
@@ -402,6 +415,7 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_bp512r1, EF_ALGO_SIG);
 #ifdef MBEDTLS_EDDSA_C
         datalen += parse_algo(algorithm_attr_ed25519, EF_ALGO_SIG);
+        datalen += parse_algo(algorithm_attr_ed25519_modern, EF_ALGO_SIG);
         datalen += parse_algo(algorithm_attr_ed448, EF_ALGO_SIG);
 #endif
 #if defined(ENABLE_PQC) && defined(MBEDTLS_EDDSA_C)
@@ -420,6 +434,7 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_bp384r1, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_bp512r1, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_cv25519, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_cv25519_modern, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_x448, EF_ALGO_DEC);
 #ifdef ENABLE_PQC
         datalen += parse_algo(algorithm_attr_mlkem768_x25519, EF_ALGO_DEC);
@@ -438,6 +453,7 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_bp512r1, EF_ALGO_AUT);
 #ifdef MBEDTLS_EDDSA_C
         datalen += parse_algo(algorithm_attr_ed25519, EF_ALGO_AUT);
+        datalen += parse_algo(algorithm_attr_ed25519_modern, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_ed448, EF_ALGO_AUT);
 #endif
 #if defined(ENABLE_PQC) && defined(MBEDTLS_EDDSA_C)

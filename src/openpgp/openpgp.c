@@ -1782,11 +1782,17 @@ mbedtls_ecp_group_id get_ec_group_id_from_attr(const uint8_t *algo, size_t algo_
     else if (ALGORITHM_ATTR_MATCH(algorithm_attr_cv25519)) {
         return MBEDTLS_ECP_DP_CURVE25519;
     }
+    else if (ALGORITHM_ATTR_MATCH(algorithm_attr_cv25519_modern)) {
+        return MBEDTLS_ECP_DP_CURVE25519;
+    }
     else if (ALGORITHM_ATTR_MATCH(algorithm_attr_x448)) {
         return MBEDTLS_ECP_DP_CURVE448;
     }
 #ifdef MBEDTLS_EDDSA_C
     else if (ALGORITHM_ATTR_MATCH(algorithm_attr_ed25519)) {
+        return MBEDTLS_ECP_DP_ED25519;
+    }
+    else if (ALGORITHM_ATTR_MATCH(algorithm_attr_ed25519_modern)) {
         return MBEDTLS_ECP_DP_ED25519;
     }
     else if (ALGORITHM_ATTR_MATCH(algorithm_attr_ed448)) {
