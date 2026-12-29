@@ -74,7 +74,7 @@ for value in private-do-1-value private-do-2-value private-do-3-value private-do
 done
 
 printf 'Clearing all card data objects...\n'
-# GnuPG 2.5.24 drops LOGIN --clear before dispatching it; its clear path writes one space.
+# GnuPG drops LOGIN --clear before dispatching it; its clear path writes one space.
 printf ' ' > "$login_clear_data"
 gpg_card_test "login < $login_clear_data" || fail 'gpg-card could not clear login data'
 gpg_card_test_tty 'name --clear' || fail 'gpg-card could not clear the cardholder name'

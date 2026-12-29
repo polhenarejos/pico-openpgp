@@ -29,7 +29,7 @@ RUN apt install -y libccid \
     check \
     gengetopt \
     && rm -rf /var/lib/apt/lists/*
-# shortcut: upstream 2.5.24 scdaemon is amd64-only; enable other architectures when GnuPG publishes it.
+# shortcut: upstream scdaemon is amd64-only; enable other architectures when GnuPG publishes them.
 RUN if [ "$(dpkg --print-architecture)" = amd64 ]; then \
     curl -fsSL --output /tmp/gnupg-signing-key.gpg https://repos.gnupg.org/deb/gnupg/jammy/gnupg-signing-key.gpg \
     && gpg --dearmor --yes --output /usr/share/keyrings/gnupg-keyring.gpg /tmp/gnupg-signing-key.gpg \
@@ -37,8 +37,8 @@ RUN if [ "$(dpkg --print-architecture)" = amd64 ]; then \
     && printf 'Types: deb\nURIs: https://repos.gnupg.org/deb/gnupg/jammy/\nSuites: jammy\nComponents: main\nSigned-By: /usr/share/keyrings/gnupg-keyring.gpg\n' > /etc/apt/sources.list.d/gnupg.sources \
     && chmod a+r /usr/share/keyrings/gnupg-keyring.gpg \
     && apt update \
-    && apt install -y gnupg2=2.5.24-1 scdaemon=2.5.24-1 \
-    && test "$(gpg --version | sed -n '1p')" = 'gpg (GnuPG) 2.5.24' \
+    && apt install -y gnupg gnupg-utils scdaemon \
+    && gpg --version | sed -n '1p' | grep -Eq '^gpg \(GnuPG\) 2\.5\.[0-9]+$' \
     && command -v gpg-card \
     && rm -rf /var/lib/apt/lists/*; \
     fi

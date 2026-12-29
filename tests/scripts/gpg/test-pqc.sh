@@ -170,4 +170,4 @@ kem_shared="$(gpg_pqc_apdu 'ML-KEM/X25519 decapsulation' "00 2A 80 86 $final_chu
 [[ "${#kem_shared}" == 142 && "$kem_shared" == 7f49448620* && "${kem_shared:74:4}" == 8720 ]] || fail 'GnuPG did not receive both 32-byte decapsulation secrets'
 [[ "${kem_shared:10:64}" == "$expected_x25519_shared" ]] || fail 'GnuPG APDU relay returned the wrong X25519 shared secret'
 
-printf 'PASS: GnuPG 2.5.24 relayed PQC algorithm discovery, key generation, public-key readback, signing, internal authentication, and chained ML-KEM/X25519 decapsulation over the isolated PC/SC emulator.\n'
+printf 'PASS: GnuPG 2.5.x relayed PQC algorithm discovery, key generation, public-key readback, signing, internal authentication, and chained ML-KEM/X25519 decapsulation over the isolated PC/SC emulator.\n'

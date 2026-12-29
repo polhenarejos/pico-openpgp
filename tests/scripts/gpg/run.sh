@@ -50,11 +50,11 @@ for command_name in gpg gpgconf gpg-connect-agent script; do
 done
 gpg_version="$(gpg --version | sed -n '1p')"
 printf 'Using %s\n' "$gpg_version"
-if [[ "$gpg_version" != 'gpg (GnuPG) 2.5.24' ]]; then
-    printf 'Expected GnuPG 2.5.24 in the sandbox; use the Bookworm or Jammy test image.\n' >&2
+if [[ "$gpg_version" != 'gpg (GnuPG) 2.5.'* ]]; then
+    printf 'Expected GnuPG 2.5.x in the sandbox; use the Bookworm or Jammy test image.\n' >&2
     exit 2
 fi
-command -v gpg-card >/dev/null 2>&1 || { printf 'Missing required command: gpg-card (install the GnuPG 2.5.24 scdaemon package).\n' >&2; exit 2; }
+command -v gpg-card >/dev/null 2>&1 || { printf 'Missing required command: gpg-card (install the GnuPG 2.5 test packages).\n' >&2; exit 2; }
 [[ -x "$emulator" ]] || { printf 'Emulator is not executable: %s\n' "$emulator" >&2; exit 2; }
 if [[ "$emulator" != /* ]]; then
     emulator="$(cd "$(dirname "$emulator")" && pwd)/$(basename "$emulator")"

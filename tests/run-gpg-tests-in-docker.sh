@@ -10,7 +10,7 @@ fi
 docker_guest="${MBEDTLS_DOCKER_GUEST:-bookworm}"
 case "$docker_guest" in
     bookworm|jammy) ;;
-    *) printf 'GnuPG 2.5.24 test images are configured for bookworm and jammy, not %s.\n' "$docker_guest" >&2; exit 2 ;;
+    *) printf 'GnuPG 2.5.x test images are configured for bookworm and jammy, not %s.\n' "$docker_guest" >&2; exit 2 ;;
 esac
 
 for test_group in "$@"; do
