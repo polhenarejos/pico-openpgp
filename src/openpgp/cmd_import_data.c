@@ -236,7 +236,7 @@ int cmd_import_data(void) {
             return SW_FUNC_NOT_SUPPORTED();
         }
         mbedtls_ecp_keypair_init(&ecdsa);
-        if (gid == MBEDTLS_ECP_DP_CURVE25519) {
+        if (gid == MBEDTLS_ECP_DP_CURVE25519 || gid == MBEDTLS_ECP_DP_CURVE448) {
             mbedtls_ecp_group_load(&ecdsa.grp, gid);
             r = mbedtls_mpi_read_binary(&ecdsa.d, p[1], len[1]);
         }
