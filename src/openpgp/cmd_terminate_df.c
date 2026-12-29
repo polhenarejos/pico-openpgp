@@ -24,7 +24,7 @@ static bool pw3_verifier_unusable(void) {
 }
 
 static bool openpgp_terminate_preserve_fid(uint16_t fid) {
-    if (fid == EF_PW_PRIV || fid == EF_PW_RETRIES || fid == EF_DEK_PWPIV || fid == EF_META || fid == EF_VAULT_KEY) {
+    if (fid == EF_PW_PRIV || fid == EF_PW_RETRIES || fid == EF_DEK_PWPIV || fid == EF_META || fid == EF_VAULT_KEY || fid == EF_TERMINATION) {
         return true;
     }
     if (openpgp_key_container_is_piv(fid)) {
@@ -55,6 +55,18 @@ typedef struct openpgp_terminate_clear_context {
     int metadata;
     bool deferred;
 } openpgp_terminate_clear_context_t;
+
+static void openpgp_terminate_clear_auth(void) {
+    has_pw1 = false;
+    has_pw2 = false;
+    has_pw3 = false;
+    has_rc = false;
+    isUserAuthenticated = false;
+    mbedtls_platform_zeroize(session_pw1, sizeof(session_pw1));
+    mbedtls_platform_zeroize(session_rc, sizeof(session_rc));
+    mbedtls_platform_zeroize(session_pw3, sizeof(session_pw3));
+    mbedtls_platform_zeroize(dek, sizeof(dek));
+}
 
 static bool openpgp_terminate_clear_dynamic(file_t *file, void *ctx) {
     openpgp_terminate_clear_context_t *context = (openpgp_terminate_clear_context_t *)ctx;
@@ -133,15 +145,20 @@ static int openpgp_terminate_clear_storage(void) {
     flash_commit();
     file_initialize_flash(false);
     scan_files_openpgp();
-    has_pw1 = false;
-    has_pw2 = false;
-    has_pw3 = false;
-    has_rc = false;
-    mbedtls_platform_zeroize(session_pw1, sizeof(session_pw1));
-    mbedtls_platform_zeroize(session_rc, sizeof(session_rc));
-    mbedtls_platform_zeroize(session_pw3, sizeof(session_pw3));
-    mbedtls_platform_zeroize(dek, sizeof(dek));
+    openpgp_terminate_clear_auth();
     return context.value != PICOKEYS_OK ? context.value : context.metadata;
+}
+
+int openpgp_activate_card(void) {
+    if (!card_terminated) {
+        return PICOKEYS_OK;
+    }
+
+    int r = openpgp_terminate_clear_storage();
+    if (r != PICOKEYS_OK) {
+        return r;
+    }
+    return openpgp_set_terminated(false);
 }
 
 int cmd_terminate_df(void) {
@@ -164,6 +181,9 @@ int cmd_terminate_df(void) {
     if (apdu.nc != 0) {
         return SW_WRONG_LENGTH();
     }
-    int r = openpgp_terminate_clear_storage();
+    int r = openpgp_set_terminated(true);
+    if (r == PICOKEYS_OK) {
+        openpgp_terminate_clear_auth();
+    }
     return r == PICOKEYS_OK ? SW_OK() : r == PICOKEYS_ERR_NO_MEMORY ? SW_MEMORY_FAILURE() : SW_EXEC_ERROR();
 }

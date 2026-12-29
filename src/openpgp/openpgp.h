@@ -92,6 +92,8 @@ extern uint16_t algo_dec, algo_aut, pk_dec, pk_aut;
 extern bool wait_button_pressed_fid(uint16_t fid);
 extern void signal_private_key_use(uint16_t uif_fid);
 extern void scan_files_openpgp(void);
+extern int openpgp_set_terminated(bool terminated);
+extern int openpgp_activate_card(void);
 extern int load_aes_key(uint8_t *aes_key, size_t *key_size, file_t *fkey);
 extern int load_key_data(file_t *fkey, byte_buffer_t *out, bool use_dek);
 extern int pin_txn_stage(uint16_t fid, const uint8_t verifier[34], const uint8_t *session);

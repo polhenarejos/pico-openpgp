@@ -348,6 +348,7 @@ void select_file(file_t *pe) {
 
 void scan_files_openpgp(void) {
     file_scan_flash();
+    card_terminated = file_has_data(file_search_by_fid(EF_TERMINATION, NULL, SPECIFY_EF));
     file_t *ef;
     if ((ef = file_search_by_fid(EF_FULL_AID, NULL, SPECIFY_ANY))) {
         ef->data = openpgp_aid_full;
@@ -526,6 +527,29 @@ void scan_files_openpgp(void) {
         }
     }
     flash_commit();
+}
+
+int openpgp_set_terminated(bool terminated) {
+    file_t *state = file_search_by_fid(EF_TERMINATION, NULL, SPECIFY_EF);
+    if (!state) {
+        return PICOKEYS_ERR_FILE_NOT_FOUND;
+    }
+
+    int r;
+    if (terminated) {
+        const uint8_t value = 1;
+        r = file_put_data(state, CONST_BYTE_ARRAY(&value, sizeof(value)));
+    }
+    else {
+        r = flash_clear_file(state);
+    }
+    if (r != PICOKEYS_OK) {
+        return r;
+    }
+
+    flash_commit();
+    card_terminated = terminated;
+    return PICOKEYS_OK;
 }
 
 void release_dek(void) {
@@ -2000,6 +2024,9 @@ static const cmd_t cmds[] = {
 };
 
 int openpgp_process_apdu(void) {
+    if (card_terminated && INS(apdu) != INS_SELECT && INS(apdu) != INS_ACTIVATE_FILE) {
+        return SW_WARNING_EF_TERMINATED();
+    }
     sm_unwrap();
     for (const cmd_t *cmd = cmds; cmd->ins != 0x00; cmd++) {
         if (cmd->ins == INS(apdu)) {

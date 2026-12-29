@@ -18,5 +18,13 @@
 #include "openpgp.h"
 
 int cmd_activate_file(void) {
-    return SW_OK();
+    if (P1(apdu) != 0x00 || P2(apdu) != 0x00) {
+        return SW_INCORRECT_P1P2();
+    }
+    if (apdu.nc != 0) {
+        return SW_WRONG_LENGTH();
+    }
+
+    int r = openpgp_activate_card();
+    return r == PICOKEYS_OK ? SW_OK() : r == PICOKEYS_ERR_NO_MEMORY ? SW_MEMORY_FAILURE() : SW_EXEC_ERROR();
 }

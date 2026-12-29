@@ -40,6 +40,13 @@ def test_terminate_restores_openpgp_retries_and_preserves_piv_retries(card):
 
     assert card.cmd_terminate_df()
     card.cmd_select_openpgp()
+    with pytest.raises(ValueError) as raised:
+        card.cmd_verify(3, FACTORY_PASSPHRASE_PW3)
+    assert str(raised.value) == "6285"
+
+    response = reader.send_cmd(iso7816_compose(0x44, 0x00, 0x00, b""))
+    assert response[-2:] == b"\x90\x00"
+    card.cmd_select_openpgp()
     assert card.verify(1, b"123456")
     assert card.verify(3, FACTORY_PASSPHRASE_PW3)
 

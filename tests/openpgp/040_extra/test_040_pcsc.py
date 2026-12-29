@@ -556,6 +556,10 @@ def test_openpgp_get_challenge_activate_and_terminate(card):
     assert len(c1) == len(c2) == 8
     assert c1 != c2
     assert len(expect(card, INS_CHALLENGE, 0x00, 0x00, le=32)) == 32
+    _, sw = raw(card, INS_ACTIVATE, 0x01, 0x00)
+    assert sw == b"\x6b\x00"
+    _, sw = raw(card, INS_ACTIVATE, 0x00, 0x00, b"\x00")
+    assert sw == b"\x67\x00"
     expect(card, INS_ACTIVATE, 0x00, 0x00)
     expect(card, INS_VERIFY, 0xFF, MODE_PW3)
     select_openpgp(card)
