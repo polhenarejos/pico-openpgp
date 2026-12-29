@@ -25,10 +25,9 @@ def get_data_object(card, tag):
     tagh = tag >> 8
     tagl = tag & 0xff
     result = card.cmd_get_data(tagh, tagl)
-    if card.is_yubikey:
+    if card.is_yubikey or (tagh or tagl) & 0x20:
         return skip_tag_if_any(tagh, tagl, result)
-    else:
-        return result
+    return result
 
 def check_null(data_object):
     return data_object == None or len(data_object) == 0
