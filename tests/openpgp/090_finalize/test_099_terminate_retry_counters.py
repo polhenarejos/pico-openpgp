@@ -4,12 +4,19 @@ from card_const import FACTORY_PASSPHRASE_PW3
 from openpgp_card import iso7816_compose
 
 
+def _select_piv(reader):
+    response = reader.send_cmd(iso7816_compose(0xA4, 0x04, 0x00, bytes.fromhex("A000000308"), le=0))
+    while response[-2] == 0x61:
+        response = reader.send_cmd(iso7816_compose(0xC0, 0x00, 0x00, b"", le=response[-1]))
+    return response
+
+
 def test_terminate_restores_openpgp_retries_and_preserves_piv_retries(card):
     assert card.verify(3, FACTORY_PASSPHRASE_PW3)
     card.deauthenticate(3)
 
     reader = card._OpenPGP_Card__reader
-    response = reader.send_cmd(iso7816_compose(0xA4, 0x04, 0x00, bytes.fromhex("A000000308")))
+    response = _select_piv(reader)
     assert response[-2:] == b"\x90\x00"
     response = reader.send_cmd(iso7816_compose(0x20, 0x00, 0x80, b"000000\xff\xff"))
     assert response[-2:] == b"\x63\xc2"
@@ -36,7 +43,7 @@ def test_terminate_restores_openpgp_retries_and_preserves_piv_retries(card):
     assert card.verify(1, b"123456")
     assert card.verify(3, FACTORY_PASSPHRASE_PW3)
 
-    response = reader.send_cmd(iso7816_compose(0xA4, 0x04, 0x00, bytes.fromhex("A000000308")))
+    response = _select_piv(reader)
     assert response[-2:] == b"\x90\x00"
     response = reader.send_cmd(iso7816_compose(0x20, 0x00, 0x80, b""))
     assert response[-2:] == b"\x63\xc2"
