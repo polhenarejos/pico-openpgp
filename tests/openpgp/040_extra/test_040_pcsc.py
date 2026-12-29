@@ -249,18 +249,18 @@ def test_openpgp_status_objects(card):
     assert pw[5] in (0, 3)
     assert pw[6] == 3
     app = expect(card, INS_GET_DATA, 0x00, 0x6E, le=0)
-    assert app[:2] == b"\\x6e\\x82"
+    assert app[:2] == b"\x6e\x82"
     assert int.from_bytes(app[2:4], "big") == len(app) - 4
     assert app[4] == 0x4F
     assert OPENPGP_AID in app
 
     key_info = expect(card, INS_GET_DATA, 0x00, 0xDE, le=0)
     assert len(key_info) == 6
-    assert key_info[::2] == b"\\x01\\x02\\x03"
+    assert key_info[::2] == b"\x01\x02\x03"
     discretionary = expect(card, INS_GET_DATA, 0x00, 0x73, le=0)
-    assert discretionary[:2] == b"\\x73\\x82"
+    assert discretionary[:2] == b"\x73\x82"
     assert int.from_bytes(discretionary[2:4], "big") == len(discretionary) - 4
-    assert b"\\xDE\\x06" + key_info in discretionary
+    assert b"\xDE\x06" + key_info in discretionary
     assert expect(card, 0xF1, 0x00, 0x00, le=0) == b"\x05\x02\x00"
 
 
