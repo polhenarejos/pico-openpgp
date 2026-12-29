@@ -123,7 +123,10 @@ static int openpgp_terminate_clear_storage(void) {
             status[4] = 3;
             status[5] = 0;
             status[6] = 3;
-            if ((r = file_put_data(pw_status, CONST_BYTE_ARRAY(status, status_len))) != PICOKEYS_OK) { context.value = r; }
+            r = file_put_data(pw_status, CONST_BYTE_ARRAY(status, status_len));
+            if (r != PICOKEYS_OK) {
+                context.value = r;
+            }
         }
     }
 
