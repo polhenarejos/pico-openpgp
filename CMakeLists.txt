@@ -20,6 +20,8 @@ cmake_minimum_required(VERSION 3.13)
 option(OPENPGP_TEST_INIT_LEGACY_PIN "Bootstrap legacy PIN/DEK format for migration tests" OFF)
 option(ENABLE_ADMINLESS_MODE "Enable the non-standard Gnuk-compatible admin-less PIN mode" ON)
 
+set(ENABLE_PQC ON CACHE BOOL "Enable/disable PQC support" ON)
+
 if(ENABLE_PQC AND NOT ENABLE_EDDSA)
     set(ENABLE_EDDSA ON CACHE BOOL "Enable/disable EdDSA support" FORCE)
 endif()
