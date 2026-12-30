@@ -11,6 +11,23 @@ public_key="$PICO_OPENPGP_GPG_TEST_ROOT/public-key.gpg"
 encrypted="$PICO_OPENPGP_GPG_TEST_ROOT/message.gpg"
 decrypted="$PICO_OPENPGP_GPG_TEST_ROOT/decrypted.txt"
 
+wait_for_card_status() {
+    local status=''
+    local attempt
+
+    for attempt in 1 2 3 4 5; do
+        if status="$(gpg_test --card-status 2>&1)" && [[ "$status" == *'Application ID'* ]]; then
+            return 0
+        fi
+        if ((attempt < 5)); then
+            sleep 1
+        fi
+    done
+
+    printf '%s\n' "$status" >&2
+    return 1
+}
+
 mkdir -m 700 "$peer_home"
 printf 'GnuPG LibrePGP v5 card round-trip.\n' > "$message"
 admin_pin_hex="$(printf '%s' "$PICO_OPENPGP_GPG_TEST_ADMIN_PIN" | od -An -v -tx1 | tr -d '[:space:]')"
@@ -31,21 +48,7 @@ for algorithm in c104162b6571 c204122b656f c304162b6571; do
 done
 
 GNUPGHOME="$GNUPGHOME" gpgconf --kill all >/dev/null 2>&1 || true
-card_status=''
-card_status_ok=0
-for attempt in 1 2 3 4 5; do
-    if card_status="$(gpg_test --card-status 2>&1)"; then
-        card_status_ok=1
-        break
-    fi
-    if ((attempt < 5)); then
-        sleep 1
-    fi
-done
-if ((card_status_ok != 1)) || [[ "$card_status" != *'Application ID'* ]]; then
-    printf '%s\n' "$card_status" >&2
-    fail 'GnuPG could not rediscover the card after its algorithm attributes changed'
-fi
+wait_for_card_status || fail 'GnuPG could not rediscover the card after its algorithm attributes changed'
 
 printf 'Generating Ed448/X448 card keys through unmodified GnuPG...\n'
 {
@@ -91,6 +94,7 @@ PY
 GNUPGHOME="$peer_home" gpg --batch --verify "$signature" "$message" || fail 'the peer GnuPG home could not verify the v5 Ed448 card signature'
 
 GNUPGHOME="$GNUPGHOME" gpgconf --kill all >/dev/null 2>&1 || true
+wait_for_card_status || fail 'GnuPG could not rediscover the card before X448 decryption'
 : > "$PICO_OPENPGP_GPG_TEST_PINENTRY_LOG"
 gpg_test --yes --output "$decrypted" --decrypt "$encrypted" || fail 'GnuPG could not decrypt with the v5 X448 card key'
 grep -q '^user$' "$PICO_OPENPGP_GPG_TEST_PINENTRY_LOG" || fail 'GnuPG decryption did not request the card user PIN'
