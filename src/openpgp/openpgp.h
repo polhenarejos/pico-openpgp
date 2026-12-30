@@ -89,6 +89,8 @@ extern int openpgp_adminless_reset(void);
 #endif
 extern mbedtls_ecp_group_id get_ec_group_id_from_attr(const uint8_t *algo, size_t algo_len);
 extern bool openpgp_algorithm_attr_supported(const uint8_t *algo, size_t algo_len);
+extern bool openpgp_algorithm_attr_matches_rsa_key(const uint8_t *algo, size_t algo_len, const mbedtls_rsa_context *key);
+extern bool openpgp_algorithm_attr_matches_ec_group(const uint8_t *algo, size_t algo_len, mbedtls_ecp_group_id group_id);
 extern int openpgp_key_origin_set(uint16_t key_fid, uint8_t status);
 extern uint8_t openpgp_key_origin_get(uint16_t key_fid);
 extern int reset_sig_count(void);

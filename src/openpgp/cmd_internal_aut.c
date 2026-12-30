@@ -59,6 +59,10 @@ int cmd_internal_aut(void) {
             mbedtls_rsa_free(&ctx);
             return SW_EXEC_ERROR();
         }
+        if (!openpgp_algorithm_attr_matches_rsa_key(algo, algo_len, &ctx)) {
+            mbedtls_rsa_free(&ctx);
+            return SW_WRONG_DATA();
+        }
         size_t olen = mbedtls_rsa_get_len(&ctx);
         if (apdu.nc > olen * 40u / 100u) {
             mbedtls_rsa_free(&ctx);
@@ -78,6 +82,10 @@ int cmd_internal_aut(void) {
         if (r != PICOKEYS_OK) {
             mbedtls_ecp_keypair_free(&ctx);
             return SW_EXEC_ERROR();
+        }
+        if ((algo[0] != ALGO_ECDSA && algo[0] != ALGO_EDDSA) || !openpgp_algorithm_attr_matches_ec_group(algo, algo_len, ctx.grp.id)) {
+            mbedtls_ecp_keypair_free(&ctx);
+            return SW_WRONG_DATA();
         }
         size_t olen = 0;
         r = ecdsa_sign(&ctx, apdu.data, apdu.nc, res_APDU, &olen);

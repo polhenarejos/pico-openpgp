@@ -31,14 +31,19 @@ INS_TERMINATE = 0xE6
 INS_SELECT_DATA = 0xA5
 
 OID_P256 = bytes.fromhex("2A8648CE3D030107")
+OID_P384 = bytes.fromhex("2B81040022")
 OID_ED25519 = bytes.fromhex("2B06010401DA470F01")
 OID_CV25519 = bytes.fromhex("2B060104019755010501")
 ATTR_P256_ECDSA = bytes([0x13]) + OID_P256
 ATTR_P256_ECDH = bytes([0x12]) + OID_P256
+ATTR_P384_ECDSA = bytes([0x13]) + OID_P384
+ATTR_P384_ECDH = bytes([0x12]) + OID_P384
 ATTR_ED25519 = bytes([0x16]) + OID_ED25519
+ATTR_ED25519_ECDSA = bytes([0x13]) + OID_ED25519
 ATTR_CV25519 = bytes([0x12]) + OID_CV25519
 ATTR_RSA1K = bytes([0x01, 0x04, 0x00, 0x00, 0x20, 0x00])
 ATTR_RSA2K = bytes([0x01, 0x08, 0x00, 0x00, 0x20, 0x00])
+ATTR_RSA3K = bytes([0x01, 0x0C, 0x00, 0x00, 0x20, 0x00])
 
 CRT_SIG, CRT_DEC, CRT_AUT = 0xB6, 0xB8, 0xA4
 
@@ -371,6 +376,16 @@ def test_openpgp_imported_ec_crypto(card):
         msg,
         ec.ECDSA(hashes.SHA256()),
     )
+    card.cmd_put_data(0x00, 0xC1, ATTR_P384_ECDSA)
+    _, sw = raw(card, INS_PSO, 0x9E, 0x9A, hashlib.sha256(msg).digest())
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC1, ATTR_P256_ECDSA)
+    card.cmd_put_data(0x00, 0xC1, ATTR_P256_ECDH)
+    _, sw = raw(card, INS_PSO, 0x9E, 0x9A, hashlib.sha256(msg).digest())
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC1, ATTR_P256_ECDSA)
+    sig = card.cmd_pso(0x9E, 0x9A, hashlib.sha256(msg).digest())
+    assert len(sig) == 64
 
     aut_priv = ed25519.Ed25519PrivateKey.generate()
     aut_seed = aut_priv.private_bytes(
@@ -384,6 +399,14 @@ def test_openpgp_imported_ec_crypto(card):
     asig = card.cmd_internal_authenticate(chal)
     assert len(asig) == 64
     aut_priv.public_key().verify(asig, chal)
+    card.cmd_put_data(0x00, 0xC3, ATTR_P256_ECDSA)
+    _, sw = raw(card, INS_INTERNAL_AUT, 0x00, 0x00, chal)
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC3, ATTR_ED25519_ECDSA)
+    _, sw = raw(card, INS_INTERNAL_AUT, 0x00, 0x00, chal)
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC3, ATTR_ED25519)
+    aut_priv.public_key().verify(card.cmd_internal_authenticate(chal), chal)
 
     dec_priv = ec.generate_private_key(ec.SECP256R1())
     dec_scalar = dec_priv.private_numbers().private_value.to_bytes(32, "big")
@@ -393,6 +416,14 @@ def test_openpgp_imported_ec_crypto(card):
     eph_pub = eph_priv.public_key().public_bytes(
         serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
     )
+    card.cmd_put_data(0x00, 0xC2, ATTR_P384_ECDH)
+    _, sw = raw(card, INS_PSO, 0x80, 0x86, decipher_apdu_data(eph_pub))
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC2, ATTR_P256_ECDH)
+    card.cmd_put_data(0x00, 0xC2, ATTR_P256_ECDSA)
+    _, sw = raw(card, INS_PSO, 0x80, 0x86, decipher_apdu_data(eph_pub))
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC2, ATTR_P256_ECDH)
     z = card.cmd_pso(0x80, 0x86, decipher_apdu_data(eph_pub))
     assert z == dec_priv.exchange(ec.ECDH(), eph_priv.public_key())
 
@@ -411,6 +442,10 @@ def test_openpgp_imported_rsa_crypto(card):
     sig = card.cmd_pso(0x9E, 0x9A, DI_SHA256 + hashlib.sha256(msg).digest())
     assert len(sig) == 256
     sig_priv.public_key().verify(sig, msg, padding.PKCS1v15(), hashes.SHA256())
+    card.cmd_put_data(0x00, 0xC1, ATTR_RSA3K)
+    _, sw = raw(card, INS_PSO, 0x9E, 0x9A, hashlib.sha256(msg).digest())
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC1, ATTR_RSA2K)
     sig = card.cmd_pso(0x9E, 0x9A, hashlib.sha256(msg).digest())
     sig_priv.public_key().verify(sig, msg, padding.PKCS1v15(), hashes.SHA256())
 
@@ -428,6 +463,11 @@ def test_openpgp_imported_rsa_crypto(card):
     session = os.urandom(24)
     ct = dec_priv.public_key().encrypt(session, padding.PKCS1v15())
     assert card.cmd_pso(0x80, 0x86, b"\x00" + ct) == session
+    card.cmd_put_data(0x00, 0xC2, ATTR_RSA3K)
+    _, sw = raw(card, INS_PSO, 0x80, 0x86, b"\x00" + ct)
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC2, ATTR_RSA2K)
+    assert card.cmd_pso(0x80, 0x86, b"\x00" + ct) == session
 
     aut_priv = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     card.cmd_put_data(0x00, 0xC3, ATTR_RSA2K)
@@ -435,6 +475,10 @@ def test_openpgp_imported_rsa_crypto(card):
     chal = b"internal-authenticate challenge"
     asig = card.cmd_internal_authenticate(DI_SHA256 + hashlib.sha256(chal).digest())
     aut_priv.public_key().verify(asig, chal, padding.PKCS1v15(), hashes.SHA256())
+    card.cmd_put_data(0x00, 0xC3, ATTR_RSA3K)
+    _, sw = raw(card, INS_INTERNAL_AUT, 0x00, 0x00, hashlib.sha256(chal).digest())
+    assert sw == b"\x67\x00"
+    card.cmd_put_data(0x00, 0xC3, ATTR_RSA2K)
     raw_ai = bytes(range(20))
     raw_ai_sig = card.cmd_internal_authenticate(raw_ai)
     public_numbers = aut_priv.public_key().public_numbers()

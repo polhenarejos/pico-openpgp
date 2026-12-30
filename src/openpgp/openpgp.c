@@ -1903,6 +1903,33 @@ bool openpgp_algorithm_attr_supported(const uint8_t *algo, size_t algo_len) {
     return false;
 }
 
+bool openpgp_algorithm_attr_matches_rsa_key(const uint8_t *algo, size_t algo_len, const mbedtls_rsa_context *key) {
+    if (!algo || !key || algo_len != 6 || algo[0] != ALGO_RSA) {
+        return false;
+    }
+    return mbedtls_rsa_get_len(key) * 8u == (size_t)(((uint16_t)algo[1] << 8) | algo[2]);
+}
+
+bool openpgp_algorithm_attr_matches_ec_group(const uint8_t *algo, size_t algo_len, mbedtls_ecp_group_id group_id) {
+    if (!algo || algo_len < 2 || (algo[0] != ALGO_ECDH && algo[0] != ALGO_ECDSA && algo[0] != ALGO_EDDSA)) {
+        return false;
+    }
+    mbedtls_ecp_group group;
+    mbedtls_ecp_group_init(&group);
+    if (get_ec_group_id_from_attr(algo + 1, algo_len - 1) != group_id || mbedtls_ecp_group_load(&group, group_id) != 0) {
+        mbedtls_ecp_group_free(&group);
+        return false;
+    }
+    mbedtls_ecp_curve_type curve_type = mbedtls_ecp_get_type(&group);
+    mbedtls_ecp_group_free(&group);
+    bool matches = (algo[0] == ALGO_ECDSA && curve_type == MBEDTLS_ECP_TYPE_SHORT_WEIERSTRASS) ||
+                   (algo[0] == ALGO_ECDH && (curve_type == MBEDTLS_ECP_TYPE_SHORT_WEIERSTRASS || curve_type == MBEDTLS_ECP_TYPE_MONTGOMERY));
+#ifdef MBEDTLS_EDDSA_C
+    matches = matches || (algo[0] == ALGO_EDDSA && curve_type == MBEDTLS_ECP_TYPE_EDWARDS);
+#endif
+    return matches;
+}
+
 void make_rsa_response(mbedtls_rsa_context *rsa) {
     memcpy(res_APDU, "\x7f\x49\x82\x00\x00", 5);
     res_APDU_size = 5;

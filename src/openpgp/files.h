@@ -29,7 +29,6 @@
 #define EF_ALGO_PRIV3   0x10c3
 #define EF_PW_PRIV      0x10c4
 #define EF_PW_RETRIES   0x10c5
-#define EF_TERMINATION  0xe011
 #define EF_PK_SIG       0x10d1
 #define EF_PK_DEC       0x10d2
 #define EF_PK_AUT       0x10d3
@@ -90,6 +89,8 @@
 #define EF_CH_CERT      0x7f21 //C
 #define EF_EXLEN_INFO   0x7f66 //C
 #define EF_GFM          0x7f74 //C
+
+#define EF_TERMINATION  0xe011
 
 #define OPENPGP_MAX_CHALLENGE_SIZE 1024u
 #define OPENPGP_MAX_DO_SIZE        2036u

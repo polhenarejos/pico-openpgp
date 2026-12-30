@@ -136,6 +136,10 @@ int cmd_pso(void) {
             return SW_EXEC_ERROR();
         }
         key_size = mbedtls_rsa_get_len(&ctx);
+        if (!openpgp_algorithm_attr_matches_rsa_key(algo, algo_len, &ctx)) {
+            mbedtls_rsa_free(&ctx);
+            return SW_WRONG_DATA();
+        }
         if (P1(apdu) == 0x9E && P2(apdu) == 0x9A) {
             size_t olen = 0;
             r = rsa_sign(&ctx, apdu.data, apdu.nc, res_APDU, &olen);
@@ -168,6 +172,10 @@ int cmd_pso(void) {
             if (r != PICOKEYS_OK) {
                 mbedtls_ecp_keypair_free(&ctx);
                 return SW_EXEC_ERROR();
+            }
+            if ((algo[0] != ALGO_ECDSA && algo[0] != ALGO_EDDSA) || !openpgp_algorithm_attr_matches_ec_group(algo, algo_len, ctx.grp.id)) {
+                mbedtls_ecp_keypair_free(&ctx);
+                return SW_WRONG_DATA();
             }
             size_t olen = 0;
             r = ecdsa_sign(&ctx, apdu.data, apdu.nc, res_APDU, &olen);
@@ -202,8 +210,12 @@ int cmd_pso(void) {
                 return SW_EXEC_ERROR();
             }
             key_size = key.len;
-            mbedtls_ecdh_init(&ctx);
             mbedtls_ecp_group_id gid = kdata[0];
+            if (algo[0] != ALGO_ECDH || !openpgp_algorithm_attr_matches_ec_group(algo, algo_len, gid)) {
+                mbedtls_platform_zeroize(kdata, sizeof(kdata));
+                return SW_WRONG_DATA();
+            }
+            mbedtls_ecdh_init(&ctx);
             r = mbedtls_ecdh_setup(&ctx, gid);
             if (r != 0) {
                 mbedtls_platform_zeroize(kdata, sizeof(kdata));
