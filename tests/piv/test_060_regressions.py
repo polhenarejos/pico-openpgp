@@ -4,7 +4,7 @@ import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from cryptography.x509.oid import NameOID
 
 from piv_helpers import DEFAULT_MANAGEMENT_KEY, DEFAULT_PIN, assert_apdu_error, delete_key
@@ -227,6 +227,33 @@ def test_piv_rsa_general_authenticate_accepts_another_rsa_algorithm_id(managed_p
         body = Tlv(0x7C, Tlv(0x81, b"\x00" * 127 + b"\x01"))
         response = managed_piv.protocol.send_apdu(0, 0x87, KEY_TYPE.RSA2048, slot, body)
         assert response
+    finally:
+        delete_key(managed_piv, slot)
+
+
+@pytest.mark.parametrize("challenge_length", (1, 127, 129))
+def test_piv_rsa_general_authenticate_requires_modulus_length(managed_piv, challenge_length):
+    slot = SLOT.AUTHENTICATION
+    try:
+        managed_piv.generate_key(slot, KEY_TYPE.RSA1024, PIN_POLICY.ONCE, TOUCH_POLICY.NEVER)
+        managed_piv.verify_pin(DEFAULT_PIN)
+        body = Tlv(0x7C, Tlv(0x81, b"\x00" * challenge_length))
+
+        assert_apdu_error(lambda: managed_piv.protocol.send_apdu(0, 0x87, KEY_TYPE.RSA1024, slot, body), SW.WRONG_LENGTH)
+    finally:
+        delete_key(managed_piv, slot)
+
+
+def test_piv_rsa_general_authenticate_checks_imported_modulus_length(managed_piv):
+    slot = SLOT.AUTHENTICATION
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_numbers()
+    body = Tlv(0x01, key.p.to_bytes(128, "big")) + Tlv(0x02, key.q.to_bytes(128, "big"))
+    try:
+        managed_piv.protocol.send_apdu(0, 0xFE, KEY_TYPE.RSA1024, slot, body)
+        managed_piv.verify_pin(DEFAULT_PIN)
+        challenge = Tlv(0x7C, Tlv(0x81, b"\x00" * 128))
+
+        assert_apdu_error(lambda: managed_piv.protocol.send_apdu(0, 0x87, KEY_TYPE.RSA1024, slot, challenge), SW.WRONG_LENGTH)
     finally:
         delete_key(managed_piv, slot)
 

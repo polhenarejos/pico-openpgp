@@ -134,6 +134,10 @@ int cmd_piv_authenticate(void) {
             return SW_EXEC_ERROR();
         }
         size_t olen = mbedtls_rsa_get_len(&ctx);
+        if (operation.len != olen) {
+            mbedtls_rsa_free(&ctx);
+            return SW_WRONG_LENGTH();
+        }
         if (olen < 256) {
             memcpy(res_APDU, "\x7C\x81\x00\x82\x81\x00", 6);
             res_APDU_size = 6;
