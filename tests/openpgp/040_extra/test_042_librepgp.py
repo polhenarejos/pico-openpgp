@@ -31,8 +31,7 @@ def _verify_pw3(card):
 
 def _import_ec_apdu(crt, scalar):
     scalar = bytes(scalar)
-    field = bytes([0x92, len(scalar)]) + scalar
-    template = bytes([0x7F, 0x48, len(field)]) + field
+    template = bytes([0x7F, 0x48, 0x02, 0x92, len(scalar)])
     private_data = bytes([0x5F, 0x48, len(scalar)]) + scalar
     body = bytes([crt, 0x00]) + template + private_data
     return bytes([0x4D, len(body)]) + body
@@ -142,27 +141,29 @@ def test_librepgp_montgomery_keygen_import_and_decrypt(card, attribute, curve):
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import x25519, x448
 
-    key_types = {"x25519": x25519.X25519PrivateKey, "x448": x448.X448PrivateKey}
-    key_type = key_types[curve]
+    private_key_types = {"x25519": x25519.X25519PrivateKey, "x448": x448.X448PrivateKey}
+    public_key_types = {"x25519": x25519.X25519PublicKey, "x448": x448.X448PublicKey}
+    private_key_type = private_key_types[curve]
+    public_key_type = public_key_types[curve]
     _verify_pw3(card)
 
     old_attribute = card.cmd_get_data(0x00, 0xC2)
     try:
         card.cmd_put_data(0x00, 0xC2, attribute)
-        public = key_type.from_public_bytes(_parse_ec_point(card.cmd_genkey(2)))
-        ephemeral = key_type.generate()
+        public = public_key_type.from_public_bytes(_parse_ec_point(card.cmd_genkey(2)))
+        ephemeral = private_key_type.generate()
         peer_public = ephemeral.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         shared = card.cmd_pso(0x80, 0x86, _decipher_input(peer_public))
         assert shared == ephemeral.exchange(public)
 
-        imported = key_type.generate()
+        imported = private_key_type.generate()
         scalar = imported.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption())
         card.cmd_put_data_odd(0x3F, 0xFF, _import_ec_apdu(CRT_DEC, scalar[::-1]))
         imported_public = _parse_ec_point(card.cmd_get_public_key(2))
         expected_public = imported.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         assert imported_public == expected_public
 
-        ephemeral = key_type.generate()
+        ephemeral = private_key_type.generate()
         peer_public = ephemeral.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
         shared = card.cmd_pso(0x80, 0x86, _decipher_input(peer_public))
         assert shared == ephemeral.exchange(imported.public_key())
