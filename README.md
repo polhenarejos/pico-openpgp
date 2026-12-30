@@ -31,6 +31,9 @@ Pico OpenPGP has implemented the following features:
 - AES key generation.
 - AES ciphering and deciphering.
 - Cardholder certificates support.
+- PIV support, including RSA-3072 key generation and ECDH key agreement for slot 9D and retired key-management slots.
+- Pico Vault: authenticated, encrypted export and import for supported OpenPGP and PIV keys.
+- Hybrid post-quantum algorithms: ML-DSA-65 + Ed25519 for signing/authentication, and ML-KEM-768 + X25519 for decryption/key agreement.
 - Secure Boot and Secure Lock in RP2350 and ESP32-S3 MCUs.
 - One Time Programming to store the master key that encrypts all resident keys and seeds.
 - Rescue interface to allow recovery of the device if it becomes unresponsive or undetectable.
