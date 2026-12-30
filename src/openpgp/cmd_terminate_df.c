@@ -183,7 +183,12 @@ int cmd_terminate_df(void) {
     }
     int r = openpgp_set_terminated(true);
     if (r == PICOKEYS_OK) {
-        openpgp_terminate_clear_auth();
+        if (has_pw1 || has_pw2 || has_pw3 || has_rc || has_pwpiv) {
+            r = openpgp_vault_clear_openpgp();
+        }
+        if (r == PICOKEYS_OK) {
+            openpgp_terminate_clear_auth();
+        }
     }
     return r == PICOKEYS_OK ? SW_OK() : r == PICOKEYS_ERR_NO_MEMORY ? SW_MEMORY_FAILURE() : SW_EXEC_ERROR();
 }
