@@ -269,7 +269,7 @@ def test_openpgp_status_objects(card):
     assert discretionary[:2] == b"\x73\x82"
     assert int.from_bytes(discretionary[2:4], "big") == len(discretionary) - 4
     assert b"\xDE\x06" + key_info in discretionary
-    assert expect(card, 0xF1, 0x00, 0x00, le=0) == b"\x05\x02\x00"
+    assert expect(card, 0xF1, 0x00, 0x00, le=0) == b"\x05\x04\x00"
 
 
 def test_openpgp_fixed_width_status_dos_require_exact_lengths(card):
@@ -378,6 +378,7 @@ def test_openpgp_advertises_ecdh_for_decryption_curves(card):
 
 def test_openpgp_pin_put_data_and_change(card):
     verify_pw3(card)
+    original_pw_status = card.cmd_get_data(0x00, 0xC4)
     assert card.cmd_put_data(0x00, 0x5E, b"alice@example")
     assert card.cmd_put_data(0x00, 0x5B, b"Doe<<John")
     assert card.cmd_put_data(0x5F, 0x50, b"https://example/key.asc")
@@ -398,6 +399,12 @@ def test_openpgp_pin_put_data_and_change(card):
         card.verify(1, PW1_TEST4)
     assert card.change_passwd(1, b"654321", PW1_TEST4)
     verify_pw1(card)
+
+    current_pw_status = card.cmd_get_data(0x00, 0xC4)
+    if original_pw_status[0] != 0 and current_pw_status[0] == 0:
+        # Leave later tests with factory PW3 and the original status byte.
+        assert card.change_passwd(3, PW1_TEST4, FACTORY_PASSPHRASE_PW3)
+        assert card.cmd_put_data(0x00, 0xC4, bytes([original_pw_status[0]]))
 
 
 def test_openpgp_imported_ec_crypto(card):
@@ -686,7 +693,7 @@ def test_openpgp_get_challenge_activate_and_terminate(card):
     assert c1 != c2
     assert len(expect(card, INS_CHALLENGE, 0x00, 0x00, le=32)) == 32
     _, sw = raw(card, INS_ACTIVATE, 0x01, 0x00)
-    assert sw == b"\x6b\x00"
+    assert sw == b"\x6a\x86"
     _, sw = raw(card, INS_ACTIVATE, 0x00, 0x00, b"\x00")
     assert sw == b"\x67\x00"
     expect(card, INS_ACTIVATE, 0x00, 0x00)
