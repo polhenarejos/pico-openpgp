@@ -1847,7 +1847,7 @@ bool openpgp_algorithm_attr_supported(const uint8_t *algo, size_t algo_len) {
             return false;
         }
         modulus_bits = ((uint16_t)algo[1] << 8) | algo[2];
-        return modulus_bits == 1024 || modulus_bits == 2048 || modulus_bits == 3072 || modulus_bits == 4096;
+        return modulus_bits == 2048 || modulus_bits == 3072 || modulus_bits == 4096;
     }
     if (algo[0] == ALGO_ECDH || algo[0] == ALGO_ECDSA || algo[0] == ALGO_EDDSA) {
         return get_ec_group_id_from_attr(algo + 1, algo_len - 1) != MBEDTLS_ECP_DP_NONE;
@@ -1890,6 +1890,11 @@ void make_ecdsa_response(mbedtls_ecp_keypair *ecdsa) {
 }
 
 int rsa_sign(mbedtls_rsa_context *ctx, const uint8_t *data, size_t data_len, uint8_t *out, size_t *out_len) {
+    static const uint8_t oid_sha1[] = { 0x2b, 0x0e, 0x03, 0x02, 0x1a };
+    static const uint8_t oid_sha224[] = { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x04 };
+    static const uint8_t oid_sha256[] = { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01 };
+    static const uint8_t oid_sha384[] = { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x02 };
+    static const uint8_t oid_sha512[] = { 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x03 };
     uint8_t *d = (uint8_t *) data, *end = d + data_len, *hsh = NULL;
     size_t seq_len = 0, hash_len = 0;
     size_t key_size = ctx->len;
@@ -1900,19 +1905,17 @@ int rsa_sign(mbedtls_rsa_context *ctx, const uint8_t *data, size_t data_len, uin
         r = mbedtls_asn1_get_alg_null(&d, end, &mdb);
         if (r == 0) {
             if (mbedtls_asn1_get_tag(&d, end, &hash_len, MBEDTLS_ASN1_OCTET_STRING) == 0) {
-                if (memcmp(mdb.p, "\x2B\x0E\x03\x02\x1A", 5) == 0) {
-                    md = MBEDTLS_MD_SHA1;
+                if ((mdb.len == sizeof(oid_sha1) && memcmp(mdb.p, oid_sha1, sizeof(oid_sha1)) == 0) ||
+                    (mdb.len == sizeof(oid_sha224) && memcmp(mdb.p, oid_sha224, sizeof(oid_sha224)) == 0)) {
+                    return PICOKEYS_WRONG_DATA;
                 }
-                else if (memcmp(mdb.p, "\x60\x86\x48\x01\x65\x03\x04\x02\x04", 9) == 0) {
-                    md = MBEDTLS_MD_SHA224;
-                }
-                else if (memcmp(mdb.p, "\x60\x86\x48\x01\x65\x03\x04\x02\x01", 9) == 0) {
+                else if (mdb.len == sizeof(oid_sha256) && memcmp(mdb.p, oid_sha256, sizeof(oid_sha256)) == 0) {
                     md = MBEDTLS_MD_SHA256;
                 }
-                else if (memcmp(mdb.p, "\x60\x86\x48\x01\x65\x03\x04\x02\x02", 9) == 0) {
+                else if (mdb.len == sizeof(oid_sha384) && memcmp(mdb.p, oid_sha384, sizeof(oid_sha384)) == 0) {
                     md = MBEDTLS_MD_SHA384;
                 }
-                else if (memcmp(mdb.p, "\x60\x86\x48\x01\x65\x03\x04\x02\x03", 9) == 0) {
+                else if (mdb.len == sizeof(oid_sha512) && memcmp(mdb.p, oid_sha512, sizeof(oid_sha512)) == 0) {
                     md = MBEDTLS_MD_SHA512;
                 }
                 hsh = d;
@@ -1920,14 +1923,11 @@ int rsa_sign(mbedtls_rsa_context *ctx, const uint8_t *data, size_t data_len, uin
         }
     }
     if (md == MBEDTLS_MD_NONE) {
-        if (data_len == 32) {
+        if (data_len == 20 || data_len == 28) {
+            return PICOKEYS_WRONG_DATA;
+        }
+        else if (data_len == 32) {
             md = MBEDTLS_MD_SHA256;
-        }
-        else if (data_len == 20) {
-            md = MBEDTLS_MD_SHA1;
-        }
-        else if (data_len == 28) {
-            md = MBEDTLS_MD_SHA224;
         }
         else if (data_len == 48) {
             md = MBEDTLS_MD_SHA384;

@@ -280,14 +280,6 @@ const uint8_t algorithm_attr_cv25519_modern[] = {
     0x2b, 0x65, 0x6e
 };
 
-const uint8_t algorithm_attr_rsa1k[] = {
-    6,
-    ALGO_RSA,
-    0x04, 0x00,       /* Length modulus (in bit): 1024 */
-    0x00, 0x20,       /* Length exponent (in bit): 32  */
-    0x00          /* 0: Acceptable format is: P and Q */
-};
-
 const uint8_t algorithm_attr_rsa2k[] = {
     6,
     ALGO_RSA,
@@ -402,7 +394,6 @@ int parse_algoinfo(const file_t *f, int mode) {
         res_APDU[res_APDU_size++] = 0x82;
         uint8_t *lp = res_APDU + res_APDU_size;
         res_APDU_size += 2;
-        datalen += parse_algo(algorithm_attr_rsa1k, EF_ALGO_SIG);
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_SIG);
         datalen += parse_algo(algorithm_attr_rsa3k, EF_ALGO_SIG);
         datalen += parse_algo(algorithm_attr_rsa4k, EF_ALGO_SIG);
@@ -422,7 +413,6 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_mldsa65_ed25519, EF_ALGO_SIG);
 #endif
 
-        datalen += parse_algo(algorithm_attr_rsa1k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa3k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa4k, EF_ALGO_DEC);
@@ -440,7 +430,6 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_mlkem768_x25519, EF_ALGO_DEC);
 #endif
 
-        datalen += parse_algo(algorithm_attr_rsa1k, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_rsa3k, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_rsa4k, EF_ALGO_AUT);

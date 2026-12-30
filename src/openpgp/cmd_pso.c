@@ -66,9 +66,10 @@ int cmd_pso(void) {
         return SW_REFERENCE_NOT_FOUND();
     }
     const uint8_t *algo = algorithm_attr_rsa2k + 1;
+    uint16_t algo_len = algorithm_attr_rsa2k[0];
     if (algo_ef && algo_ef->data) {
         algo = file_get_data(algo_ef);
-        uint16_t algo_len = file_get_size(algo_ef);
+        algo_len = file_get_size(algo_ef);
         if (algo_len == 0 || algo_len > OPENPGP_MAX_ALGORITHM_ATTR_SIZE) {
             return SW_WRONG_DATA();
         }
@@ -83,6 +84,9 @@ int cmd_pso(void) {
     }
     else if (P1(apdu) == 0x86 && P2(apdu) == 0x80) {
         return SW_WRONG_LENGTH();
+    }
+    if (!is_aes && !openpgp_algorithm_attr_supported(algo, algo_len)) {
+        return SW_WRONG_DATA();
     }
     file_t *ef = file_search_by_fid(pk_fid, NULL, SPECIFY_EF);
     if (!ef) {
@@ -137,7 +141,7 @@ int cmd_pso(void) {
             r = rsa_sign(&ctx, apdu.data, apdu.nc, res_APDU, &olen);
             mbedtls_rsa_free(&ctx);
             if (r != 0) {
-                return SW_EXEC_ERROR();
+                return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
             }
             res_APDU_size = olen;
             //apdu.ne = key_size;

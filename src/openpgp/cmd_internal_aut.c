@@ -17,6 +17,7 @@
 
 #include "openpgp.h"
 #include "do.h"
+#include "random.h"
 
 int cmd_internal_aut(void) {
     if (P1(apdu) != 0x00 || P2(apdu) != 0x00) {
@@ -30,12 +31,16 @@ int cmd_internal_aut(void) {
         return SW_REFERENCE_NOT_FOUND();
     }
     const uint8_t *algo = algorithm_attr_rsa2k + 1;
+    uint16_t algo_len = algorithm_attr_rsa2k[0];
     if (algo_ef && algo_ef->data) {
         algo = file_get_data(algo_ef);
-        uint16_t algo_len = file_get_size(algo_ef);
+        algo_len = file_get_size(algo_ef);
         if (algo_len == 0 || algo_len > OPENPGP_MAX_ALGORITHM_ATTR_SIZE) {
             return SW_WRONG_DATA();
         }
+    }
+    if (!openpgp_algorithm_attr_supported(algo, algo_len)) {
+        return SW_WRONG_DATA();
     }
     file_t *ef = file_search_by_fid(pk_aut, NULL, SPECIFY_EF);
     if (!ef) {
@@ -54,8 +59,12 @@ int cmd_internal_aut(void) {
             mbedtls_rsa_free(&ctx);
             return SW_EXEC_ERROR();
         }
-        size_t olen = 0;
-        r = rsa_sign(&ctx, apdu.data, apdu.nc, res_APDU, &olen);
+        size_t olen = mbedtls_rsa_get_len(&ctx);
+        if (apdu.nc > olen * 40u / 100u) {
+            mbedtls_rsa_free(&ctx);
+            return SW_WRONG_DATA();
+        }
+        r = mbedtls_rsa_pkcs1_sign(&ctx, random_fill_iterator, NULL, MBEDTLS_MD_NONE, apdu.nc, apdu.data, res_APDU);
         mbedtls_rsa_free(&ctx);
         if (r != 0) {
             return SW_EXEC_ERROR();
