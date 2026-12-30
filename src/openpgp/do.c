@@ -346,6 +346,48 @@ const uint8_t algorithm_attr_bp512r1[] = {
     0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x0D
 };
 
+const uint8_t algorithm_attr_p256k1_ecdh[] = {
+    6,
+    ALGO_ECDH,
+    0x2B, 0x81, 0x04, 0x00, 0x0A
+};
+
+const uint8_t algorithm_attr_p256r1_ecdh[] = {
+    9,
+    ALGO_ECDH,
+    0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07
+};
+
+const uint8_t algorithm_attr_p384r1_ecdh[] = {
+    6,
+    ALGO_ECDH,
+    0x2B, 0x81, 0x04, 0x00, 0x22
+};
+
+const uint8_t algorithm_attr_p521r1_ecdh[] = {
+    6,
+    ALGO_ECDH,
+    0x2B, 0x81, 0x04, 0x00, 0x23
+};
+
+const uint8_t algorithm_attr_bp256r1_ecdh[] = {
+    10,
+    ALGO_ECDH,
+    0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x07
+};
+
+const uint8_t algorithm_attr_bp384r1_ecdh[] = {
+    10,
+    ALGO_ECDH,
+    0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x0B
+};
+
+const uint8_t algorithm_attr_bp512r1_ecdh[] = {
+    10,
+    ALGO_ECDH,
+    0x2B, 0x24, 0x03, 0x03, 0x02, 0x08, 0x01, 0x01, 0x0D
+};
+
 const uint8_t algorithm_attr_cv25519[] = {
     11,
     ALGO_ECDH,
@@ -416,13 +458,13 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa3k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa4k, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_p256k1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_p256r1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_p384r1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_p521r1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_bp256r1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_bp384r1, EF_ALGO_DEC);
-        datalen += parse_algo(algorithm_attr_bp512r1, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_p256k1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_p256r1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_p384r1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_p521r1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_bp256r1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_bp384r1_ecdh, EF_ALGO_DEC);
+        datalen += parse_algo(algorithm_attr_bp512r1_ecdh, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_cv25519, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_cv25519_modern, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_x448, EF_ALGO_DEC);

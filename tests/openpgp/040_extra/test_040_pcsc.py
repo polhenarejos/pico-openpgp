@@ -310,6 +310,22 @@ def test_openpgp_rejects_invalid_algorithm_attributes(card):
         assert sw == b"\x67\x00"
 
 
+def test_openpgp_advertises_ecdh_for_decryption_curves(card):
+    algorithm_info = card.cmd_get_data(0x00, 0xFA)
+    for oid in (
+        bytes.fromhex("2b8104000a"),
+        OID_P256,
+        bytes.fromhex("2b81040022"),
+        bytes.fromhex("2b81040023"),
+        bytes.fromhex("2b2403030208010107"),
+        bytes.fromhex("2b240303020801010b"),
+        bytes.fromhex("2b240303020801010d"),
+    ):
+        entry = bytes([0xC2, len(oid) + 1])
+        assert entry + bytes([0x12]) + oid in algorithm_info
+        assert entry + bytes([0x13]) + oid not in algorithm_info
+
+
 def test_openpgp_pin_put_data_and_change(card):
     verify_pw3(card)
     assert card.cmd_put_data(0x00, 0x5E, b"alice@example")
