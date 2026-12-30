@@ -31,7 +31,21 @@ for algorithm in c104162b6571 c204122b656f c304162b6571; do
 done
 
 GNUPGHOME="$GNUPGHOME" gpgconf --kill all >/dev/null 2>&1 || true
-gpg_test --card-status >/dev/null || fail 'GnuPG could not rediscover the card after its algorithm attributes changed'
+card_status=''
+card_status_ok=0
+for attempt in 1 2 3 4 5; do
+    if card_status="$(gpg_test --card-status 2>&1)"; then
+        card_status_ok=1
+        break
+    fi
+    if ((attempt < 5)); then
+        sleep 1
+    fi
+done
+if ((card_status_ok != 1)) || [[ "$card_status" != *'Application ID'* ]]; then
+    printf '%s\n' "$card_status" >&2
+    fail 'GnuPG could not rediscover the card after its algorithm attributes changed'
+fi
 
 printf 'Generating Ed448/X448 card keys through unmodified GnuPG...\n'
 {
