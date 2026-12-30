@@ -440,6 +440,7 @@ def test_openpgp_imported_rsa_crypto(card):
     public_numbers = aut_priv.public_key().public_numbers()
     encoded_ai = pow(int.from_bytes(raw_ai_sig, "big"), public_numbers.e, public_numbers.n).to_bytes(256, "big")
     assert encoded_ai == b"\x00\x01" + b"\xff" * (256 - len(raw_ai) - 3) + b"\x00" + raw_ai
+    assert card.cmd_get_data(0x00, 0xDE) == b"\x01\x02\x02\x02\x03\x02"
 
 
 def test_openpgp_x25519_decipher(card):
@@ -494,6 +495,7 @@ def test_openpgp_keygen_public_key_round_trip(card):
         serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
     )
     assert card.cmd_pso(0x80, 0x86, decipher_apdu_data(eph_pub)) == eph.exchange(ec.ECDH(), dec_pub)
+    assert card.cmd_get_data(0x00, 0xDE) == b"\x01\x01\x02\x01\x03\x01"
 
 
 def test_openpgp_mse_decipher_slot_swap(card):

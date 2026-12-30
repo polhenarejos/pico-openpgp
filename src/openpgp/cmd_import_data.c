@@ -265,6 +265,9 @@ int cmd_import_data(void) {
     if (fid == EF_PK_SIG) {
         reset_sig_count();
     }
+    if (openpgp_key_origin_set(fid, OPENPGP_KEY_STATUS_IMPORTED) != PICOKEYS_OK) {
+        return SW_EXEC_ERROR();
+    }
     res_APDU_size = 0; //make_*_response sets a response. we need to overwrite
     return SW_OK();
 }

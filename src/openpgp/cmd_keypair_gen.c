@@ -132,6 +132,9 @@ int cmd_keypair_gen(void) {
                 return SW_EXEC_ERROR();
             }
         }
+        if (openpgp_key_origin_set(fid, OPENPGP_KEY_STATUS_GENERATED) != PICOKEYS_OK) {
+            return SW_EXEC_ERROR();
+        }
         flash_commit();
         return SW_OK();
     }

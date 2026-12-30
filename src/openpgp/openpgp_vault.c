@@ -422,6 +422,10 @@ static int openpgp_vault_import(openpgp_vault_app_t app, uint16_t target_fid, co
         }
         else {
             ret = openpgp_key_container_store(target_fid, decoded.private_data, decoded.private_len, decoded.public_len ? decoded.public_data : NULL, decoded.public_len, true);
+            if (ret == PICOKEYS_OK && app == OPENPGP_VAULT_APP_OPENPGP &&
+                (target_fid == EF_PK_SIG || target_fid == EF_PK_DEC || target_fid == EF_PK_AUT)) {
+                ret = openpgp_key_origin_set(target_fid, OPENPGP_KEY_STATUS_IMPORTED);
+            }
         }
         mbedtls_platform_zeroize(current_private, sizeof(current_private));
         mbedtls_platform_zeroize(current_public, sizeof(current_public));

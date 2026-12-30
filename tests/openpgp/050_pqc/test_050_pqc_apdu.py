@@ -121,6 +121,7 @@ def pqc_card(card):
 def test_pqc_keygen(pqc_card):
     for keyno in PUBLIC_KEY_SIZES:
         assert pqc_card["public_keys"][keyno]
+    assert pqc_card["card"].cmd_get_data(0x00, 0xDE) == b"\x01\x01\x02\x01\x03\x01"
 
 
 def test_pqc_public_key_readback(pqc_card):

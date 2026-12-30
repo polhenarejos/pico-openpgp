@@ -1669,6 +1669,54 @@ int store_keypair(void *key_ctx, int type, uint16_t key_id, const uint8_t *publi
     return r;
 }
 
+static int openpgp_key_origin_offset(uint16_t key_fid) {
+    if (key_fid == EF_PK_SIG) {
+        return 0;
+    }
+    if (key_fid == EF_PK_DEC) {
+        return 1;
+    }
+    if (key_fid == EF_PK_AUT) {
+        return 2;
+    }
+    return -1;
+}
+
+int openpgp_key_origin_set(uint16_t key_fid, uint8_t status) {
+    int offset = openpgp_key_origin_offset(key_fid);
+    if (offset < 0 || (status != OPENPGP_KEY_STATUS_GENERATED && status != OPENPGP_KEY_STATUS_IMPORTED)) {
+        return PICOKEYS_WRONG_DATA;
+    }
+
+    file_t *ef = file_search_by_fid(EF_KEY_ORIGIN, NULL, SPECIFY_EF);
+    if (!ef) {
+        return PICOKEYS_ERR_FILE_NOT_FOUND;
+    }
+    uint8_t origins[3] = { 0 };
+    if (file_has_data(ef)) {
+        if (file_get_size(ef) != sizeof(origins)) {
+            return PICOKEYS_WRONG_DATA;
+        }
+        memcpy(origins, file_get_data(ef), sizeof(origins));
+    }
+    origins[offset] = status;
+    int r = file_put_data(ef, CONST_BYTE_ARRAY(origins, sizeof(origins)));
+    if (r == PICOKEYS_OK) {
+        flash_commit();
+    }
+    return r;
+}
+
+uint8_t openpgp_key_origin_get(uint16_t key_fid) {
+    int offset = openpgp_key_origin_offset(key_fid);
+    file_t *ef = file_search_by_fid(EF_KEY_ORIGIN, NULL, SPECIFY_EF);
+    if (offset < 0 || !file_has_data(ef) || file_get_size(ef) != 3) {
+        return 0;
+    }
+    uint8_t status = file_get_data(ef)[offset];
+    return status == OPENPGP_KEY_STATUS_GENERATED || status == OPENPGP_KEY_STATUS_IMPORTED ? status : 0;
+}
+
 int store_keys(void *key_ctx, int type, uint16_t key_id, bool use_kek) {
     file_t *ef = file_search_by_fid(key_id, NULL, SPECIFY_EF);
     if (!ef) {

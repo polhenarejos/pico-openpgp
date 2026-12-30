@@ -62,6 +62,8 @@ extern int pin_check_verifier(const file_t *pin, const uint8_t *data, size_t len
 #define ALGO_AES_128    0x71
 #define ALGO_AES_192    0x72
 #define ALGO_AES_256    0x74
+#define OPENPGP_KEY_STATUS_GENERATED 0x01u
+#define OPENPGP_KEY_STATUS_IMPORTED  0x02u
 #ifdef ENABLE_PQC
 #define ALGO_MLDSA65_ED25519 30
 #define ALGO_MLKEM768_X25519 35
@@ -87,6 +89,8 @@ extern int openpgp_adminless_reset(void);
 #endif
 extern mbedtls_ecp_group_id get_ec_group_id_from_attr(const uint8_t *algo, size_t algo_len);
 extern bool openpgp_algorithm_attr_supported(const uint8_t *algo, size_t algo_len);
+extern int openpgp_key_origin_set(uint16_t key_fid, uint8_t status);
+extern uint8_t openpgp_key_origin_get(uint16_t key_fid);
 extern int reset_sig_count(void);
 extern uint16_t algo_dec, algo_aut, pk_dec, pk_aut;
 extern bool wait_button_pressed_fid(uint16_t fid);

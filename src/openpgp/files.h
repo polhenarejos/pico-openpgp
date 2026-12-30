@@ -36,6 +36,7 @@
 #define EF_PB_SIG       0x10d4
 #define EF_PB_DEC       0x10d5
 #define EF_PB_AUT       0x10d6
+#define EF_KEY_ORIGIN   0x10d7
 #define EF_DEK          0x1099
 #define EF_DEK_PW1      0x109a
 #define EF_DEK_RC       0x109b

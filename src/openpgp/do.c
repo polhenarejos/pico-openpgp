@@ -208,6 +208,16 @@ int parse_ts(const file_t *f, int mode) {
     return parse_trium(EF_TS_SIG, 3, 4) + 2;
 }
 
+static uint8_t key_info_status(uint16_t key_fid) {
+    file_t *ef = file_search_by_fid(key_fid, NULL, SPECIFY_ANY);
+    if (!ef || !ef->data) {
+        return 0;
+    }
+    uint8_t status = openpgp_key_origin_get(key_fid);
+    /* Legacy keys have no provenance record; preserve their previous status. */
+    return status ? status : OPENPGP_KEY_STATUS_GENERATED;
+}
+
 int parse_keyinfo(const file_t *f, int mode) {
     (void) f;
     (void) mode;
@@ -218,32 +228,12 @@ int parse_keyinfo(const file_t *f, int mode) {
     }
     /* Key references per the specification: 01 signature, 02 decryption, 03 authentication
        (00/01/02 were returned before, and ykman could not find the signature key). */
-    file_t *ef = file_search_by_fid(EF_PK_SIG, NULL, SPECIFY_ANY);
     res_APDU[res_APDU_size++] = 0x01;
-    if (ef && ef->data) {
-        res_APDU[res_APDU_size++] = 0x01;
-    }
-    else {
-        res_APDU[res_APDU_size++] = 0x00;
-    }
-
-    ef = file_search_by_fid(EF_PK_DEC, NULL, SPECIFY_ANY);
+    res_APDU[res_APDU_size++] = key_info_status(EF_PK_SIG);
     res_APDU[res_APDU_size++] = 0x02;
-    if (ef && ef->data) {
-        res_APDU[res_APDU_size++] = 0x01;
-    }
-    else {
-        res_APDU[res_APDU_size++] = 0x00;
-    }
-
-    ef = file_search_by_fid(EF_PK_AUT, NULL, SPECIFY_ANY);
+    res_APDU[res_APDU_size++] = key_info_status(EF_PK_DEC);
     res_APDU[res_APDU_size++] = 0x03;
-    if (ef && ef->data) {
-        res_APDU[res_APDU_size++] = 0x01;
-    }
-    else {
-        res_APDU[res_APDU_size++] = 0x00;
-    }
+    res_APDU[res_APDU_size++] = key_info_status(EF_PK_AUT);
     return res_APDU_size - init_len;
 }
 
