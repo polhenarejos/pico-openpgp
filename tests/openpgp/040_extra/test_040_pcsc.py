@@ -272,34 +272,79 @@ def test_openpgp_status_objects(card):
     assert expect(card, 0xF1, 0x00, 0x00, le=0) == b"\x05\x02\x00"
 
 
-def test_openpgp_fixed_width_status_dos_are_zero_padded(card):
+def test_openpgp_fixed_width_status_dos_require_exact_lengths(card):
     verify_pw3(card)
-    card.cmd_put_data(0x00, 0xC7, b"\xAA")
-    card.cmd_put_data(0x00, 0xC8, b"\xBB\xCC")
+    for tag in (0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC):
+        for size in (19, 21):
+            _, sw = raw(card, INS_PUT_DATA, 0x00, tag, bytes([0xA5]) * size)
+            assert sw == b"\x67\x00"
+    for tag in (0xCE, 0xCF, 0xD0):
+        for size in (3, 5):
+            _, sw = raw(card, INS_PUT_DATA, 0x00, tag, bytes([0xA5]) * size)
+            assert sw == b"\x67\x00"
+
+    sig_fp = bytes([0xAA]) * 20
+    aut_fp = bytes([0xCC]) * 20
+    card.cmd_put_data(0x00, 0xC7, sig_fp)
+    card.cmd_put_data(0x00, 0xC8, b"")
+    card.cmd_put_data(0x00, 0xC9, aut_fp)
+    assert card.cmd_get_data(0x00, 0xC7) == sig_fp
+    assert card.cmd_get_data(0x00, 0xC8) == b""
+    assert card.cmd_get_data(0x00, 0xC9) == aut_fp
     card.cmd_put_data(0x00, 0xC9, b"")
     fp = card.cmd_get_data(0x00, 0xC5)
     assert len(fp) == 60
-    assert fp[:20] == b"\xAA" + bytes(19)
-    assert fp[20:40] == b"\xBB\xCC" + bytes(18)
+    assert fp[:20] == sig_fp
+    assert fp[20:40] == bytes(20)
     assert fp[40:] == bytes(20)
 
-    card.cmd_put_data(0x00, 0xCA, b"\x11")
+    ca1_fp = bytes([0x11]) * 20
+    ca3_fp = bytes([0x33]) * 20
+    card.cmd_put_data(0x00, 0xCA, ca1_fp)
     card.cmd_put_data(0x00, 0xCB, b"")
-    card.cmd_put_data(0x00, 0xCC, b"\x22\x33")
+    card.cmd_put_data(0x00, 0xCC, ca3_fp)
     cafp = card.cmd_get_data(0x00, 0xC6)
     assert len(cafp) == 60
-    assert cafp[:20] == b"\x11" + bytes(19)
+    assert cafp[:20] == ca1_fp
     assert cafp[20:40] == bytes(20)
-    assert cafp[40:] == b"\x22\x33" + bytes(18)
+    assert cafp[40:] == ca3_fp
 
-    card.cmd_put_data(0x00, 0xCE, b"\x01")
+    sig_ts = b"\x01\x02\x03\x04"
+    aut_ts = b"\x05\x06\x07\x08"
+    card.cmd_put_data(0x00, 0xCE, sig_ts)
     card.cmd_put_data(0x00, 0xCF, b"")
-    card.cmd_put_data(0x00, 0xD0, b"\x02\x03")
+    card.cmd_put_data(0x00, 0xD0, aut_ts)
+    assert card.cmd_get_data(0x00, 0xCE) == sig_ts
+    assert card.cmd_get_data(0x00, 0xCF) == b""
+    assert card.cmd_get_data(0x00, 0xD0) == aut_ts
     ts = card.cmd_get_data(0x00, 0xCD)
     assert len(ts) == 12
-    assert ts[:4] == b"\x01" + bytes(3)
+    assert ts[:4] == sig_ts
     assert ts[4:8] == bytes(4)
-    assert ts[8:] == b"\x02\x03" + bytes(2)
+    assert ts[8:] == aut_ts
+
+
+def test_openpgp_aes_key_put_data_rejects_invalid_lengths(card):
+    verify_pw3(card)
+    for size in (15, 17, 23, 25, 31, 33):
+        _, sw = raw(card, INS_PUT_DATA, 0x00, 0xD5, bytes([0xA5]) * size)
+        assert sw == b"\x67\x00"
+
+
+def test_openpgp_language_preferences_require_two_byte_entries(card):
+    verify_pw3(card)
+    original = card.cmd_get_data(0x5F, 0x2D)
+    for size in (1, 3, 5, 7, 9):
+        _, sw = raw(card, INS_PUT_DATA, 0x5F, 0x2D, bytes([0x41]) * size)
+        assert sw == b"\x67\x00"
+    try:
+        preferences = b"enfrdeit"
+        assert card.cmd_put_data(0x5F, 0x2D, preferences)
+        assert card.cmd_get_data(0x5F, 0x2D) == preferences
+    finally:
+        if original is None or len(original) > 8 or len(original) % 2 != 0:
+            original = b""
+        assert card.cmd_put_data(0x5F, 0x2D, original)
 
 
 def test_openpgp_rejects_invalid_algorithm_attributes(card):

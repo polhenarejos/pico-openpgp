@@ -24,7 +24,7 @@ static bool put_data_authorized(uint16_t fid) {
     return has_pw3;
 }
 
-static uint16_t fixed_do_max_size(uint16_t fid) {
+static uint16_t fixed_do_size(uint16_t fid) {
     switch (fid) {
     case EF_FP_SIG:
     case EF_FP_DEC:
@@ -55,8 +55,11 @@ int cmd_put_data(void) {
         return SW_WRONG_DATA();
     }
 
-    uint16_t max_size = fixed_do_max_size(requested_fid);
-    if (max_size != 0 && apdu.nc > max_size) {
+    uint16_t fixed_size = fixed_do_size(requested_fid);
+    if (fixed_size != 0 && apdu.nc != 0 && apdu.nc != fixed_size) {
+        return SW_WRONG_DATA();
+    }
+    if (requested_fid == EF_AES_KEY && apdu.nc != 0 && apdu.nc != 16 && apdu.nc != 24 && apdu.nc != 32) {
         return SW_WRONG_DATA();
     }
 
@@ -84,7 +87,7 @@ int cmd_put_data(void) {
     if (fid == EF_CH_NAME && apdu.nc > 39u) {
         return SW_WRONG_DATA();
     }
-    if (fid == EF_LANG_PREF && apdu.nc > 8u) {
+    if (fid == EF_LANG_PREF && (apdu.nc > 8u || apdu.nc % 2u != 0)) {
         return SW_WRONG_DATA();
     }
     if (fid == EF_SEX && (apdu.nc > 1u || (apdu.nc > 0u && memchr("0129", apdu.data[0], 4) == NULL))) {
