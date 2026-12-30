@@ -623,20 +623,39 @@ static const openpgp_kdf_field_t openpgp_kdf_three_fields[] = {
 
 static int pin_reset_retries_internal(const file_t *pin, bool force, bool commit);
 
-static bool openpgp_kdf_parse(const uint8_t *data, size_t len, const uint8_t **pw1, const uint8_t **pw3) {
+static bool openpgp_kdf_parse(const uint8_t *data, size_t len, const uint8_t **pw1, size_t *pw1_len, const uint8_t **pw3, size_t *pw3_len, const uint8_t **reset_salt) {
     const openpgp_kdf_field_t *fields = NULL;
     size_t field_count = 0;
+    size_t hash_len;
+
+    if (!data || !pw1 || !pw1_len || !pw3 || !pw3_len) {
+        return false;
+    }
+    *pw1 = NULL;
+    *pw1_len = 0;
+    *pw3 = NULL;
+    *pw3_len = 0;
+    if (reset_salt) {
+        *reset_salt = NULL;
+    }
 
     if (len == sizeof(openpgp_kdf_off) && memcmp(data, openpgp_kdf_off, sizeof(openpgp_kdf_off)) == 0) {
         *pw1 = openpgp_kdf_pw1_default;
+        *pw1_len = sizeof(openpgp_kdf_pw1_default) - 1;
         *pw3 = openpgp_kdf_pw3_default;
+        *pw3_len = sizeof(openpgp_kdf_pw3_default) - 1;
         return true;
     }
-    if (len == 90) {
+    if (len < 12 || data[2] != 0x03 || (data[5] != 0x08 && data[5] != 0x0a) ||
+        (data[8] == 0 && data[9] == 0 && data[10] == 0 && data[11] == 0)) {
+        return false;
+    }
+    hash_len = data[5] == 0x08 ? 32u : 64u;
+    if (len == 26u + 2u * hash_len) {
         fields = openpgp_kdf_single_fields;
         field_count = sizeof(openpgp_kdf_single_fields) / sizeof(fields[0]);
     }
-    else if (len == 110) {
+    else if (len == 46u + 2u * hash_len) {
         fields = openpgp_kdf_three_fields;
         field_count = sizeof(openpgp_kdf_three_fields) / sizeof(fields[0]);
     }
@@ -645,15 +664,25 @@ static bool openpgp_kdf_parse(const uint8_t *data, size_t len, const uint8_t **p
     }
     for (size_t i = 0; i < field_count; i++) {
         const openpgp_kdf_field_t *field = &fields[i];
-        if (data[field->offset] != field->tag || data[field->offset + 1] != field->length) {
+        size_t offset = field->offset;
+        size_t expected_len = field->tag == 0x87 || field->tag == 0x88 ? hash_len : field->length;
+        if (field->tag == 0x88) {
+            offset += hash_len - 32u;
+        }
+        if (data[offset] != field->tag || data[offset + 1] != expected_len) {
             return false;
         }
         if (field->tag == 0x87) {
-            *pw1 = data + field->offset + 2;
+            *pw1 = data + offset + 2;
+            *pw1_len = hash_len;
         }
         else if (field->tag == 0x88) {
-            *pw3 = data + field->offset + 2;
+            *pw3 = data + offset + 2;
+            *pw3_len = hash_len;
         }
+    }
+    if (reset_salt) {
+        *reset_salt = fields == openpgp_kdf_single_fields ? data + 14 : data + 24;
     }
     return *pw1 != NULL && *pw3 != NULL;
 }
@@ -683,17 +712,15 @@ static bool openpgp_kdf_can_disable(void) {
             && pin_is_factory_default(file_search_by_fid(EF_PW3, NULL, SPECIFY_EF), openpgp_kdf_pw3_default, pw3_len);
     }
     else {
-        if (!openpgp_kdf_parse(file_get_data(kdf), file_get_size(kdf), &pw1, &pw3)) {
+        if (!openpgp_kdf_parse(file_get_data(kdf), file_get_size(kdf), &pw1, &pw1_len, &pw3, &pw3_len, NULL)) {
             return false;
         }
-        pw1_len = 32;
-        pw3_len = 32;
     }
     return openpgp_kdf_pin_is_factory_default(EF_PW1, pw1, pw1_len)
         && openpgp_kdf_pin_is_factory_default(EF_PW3, pw3, pw3_len);
 }
 
-#define OPENPGP_KDF_SNAPSHOT_SIZE 128u
+#define OPENPGP_KDF_SNAPSHOT_SIZE 174u
 
 typedef struct {
     file_t *file;
@@ -850,21 +877,48 @@ static int openpgp_kdf_reseed_pin(uint16_t fid, const uint8_t *value, size_t val
     return r;
 }
 
+static bool openpgp_kdf_reset_code_settings_match(const uint8_t *old_data, size_t old_len, const uint8_t *new_data, size_t new_len) {
+    const uint8_t *old_pw1 = NULL;
+    const uint8_t *old_pw3 = NULL;
+    const uint8_t *old_reset_salt = NULL;
+    const uint8_t *new_pw1 = NULL;
+    const uint8_t *new_pw3 = NULL;
+    const uint8_t *new_reset_salt = NULL;
+    size_t old_pw1_len = 0;
+    size_t old_pw3_len = 0;
+    size_t new_pw1_len = 0;
+    size_t new_pw3_len = 0;
+
+    if (!old_data || old_len == 0) {
+        old_data = openpgp_kdf_off;
+        old_len = sizeof(openpgp_kdf_off);
+    }
+    if (!openpgp_kdf_parse(old_data, old_len, &old_pw1, &old_pw1_len, &old_pw3, &old_pw3_len, &old_reset_salt) ||
+        !openpgp_kdf_parse(new_data, new_len, &new_pw1, &new_pw1_len, &new_pw3, &new_pw3_len, &new_reset_salt)) {
+        return false;
+    }
+    if (!old_reset_salt || !new_reset_salt) {
+        return old_reset_salt == new_reset_salt;
+    }
+    return memcmp(old_data, new_data, 12) == 0 && memcmp(old_reset_salt, new_reset_salt, 8) == 0;
+}
+
 int openpgp_kdf_update(const uint8_t *data, size_t len) {
     const uint8_t *pw1 = NULL;
     const uint8_t *pw3 = NULL;
     uint8_t session_pw1_new[32] = { 0 };
     uint8_t session_pw3_new[32] = { 0 };
-    size_t pw1_len = len == sizeof(openpgp_kdf_off) ? sizeof(openpgp_kdf_pw1_default) - 1 : 32;
-    size_t pw3_len = len == sizeof(openpgp_kdf_off) ? sizeof(openpgp_kdf_pw3_default) - 1 : 32;
+    size_t pw1_len = sizeof(openpgp_kdf_pw1_default) - 1;
+    size_t pw3_len = sizeof(openpgp_kdf_pw3_default) - 1;
     openpgp_kdf_snapshot_t snapshot = { 0 };
     file_t *kdf;
+    bool keep_reset_code;
     int r;
 
     if (!has_pw3) {
         return SW_SECURITY_STATUS_NOT_SATISFIED();
     }
-    if (!openpgp_kdf_parse(data, len, &pw1, &pw3)) {
+    if (!openpgp_kdf_parse(data, len, &pw1, &pw1_len, &pw3, &pw3_len, NULL)) {
         return SW_WRONG_DATA();
     }
     if (len == sizeof(openpgp_kdf_off) && !openpgp_kdf_can_disable()) {
@@ -874,6 +928,9 @@ int openpgp_kdf_update(const uint8_t *data, size_t len) {
     if (!kdf) {
         return SW_REFERENCE_NOT_FOUND();
     }
+    keep_reset_code = openpgp_kdf_reset_code_settings_match(file_has_data(kdf) ? file_get_data(kdf) : NULL,
+                                                            file_has_data(kdf) ? file_get_size(kdf) : 0,
+                                                            data, len);
     if ((r = openpgp_kdf_snapshot_open(&snapshot)) != PICOKEYS_OK) {
         openpgp_kdf_snapshot_clear(&snapshot);
         return SW_MEMORY_FAILURE();
@@ -891,7 +948,7 @@ int openpgp_kdf_update(const uint8_t *data, size_t len) {
     if ((r = openpgp_kdf_reseed_pin(EF_PW1, pw1, pw1_len, session_pw1_new)) != PICOKEYS_OK) {
         goto failure;
     }
-    if ((r = openpgp_reset_code_deactivate()) != PICOKEYS_OK) {
+    if (!keep_reset_code && (r = openpgp_reset_code_deactivate()) != PICOKEYS_OK) {
         goto failure;
     }
 #ifdef ENABLE_ADMINLESS_MODE

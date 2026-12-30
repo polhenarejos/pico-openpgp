@@ -33,8 +33,16 @@ gpg_error_t gcry_kdf_derive (const void *passphrase, size_t passphraselen,
 
 GCRY_KDF_ITERSALTED_S2K = 19
 GCRY_MD_SHA256  = 8
+GCRY_MD_SHA512  = 10
 
-def kdf_calc(pw_string, salt_byte, iterations):
+def kdf_calc(pw_string, salt_byte, iterations, hash_algorithm=GCRY_MD_SHA256):
+    if hash_algorithm == GCRY_MD_SHA256:
+        key_size = 32
+    elif hash_algorithm == GCRY_MD_SHA512:
+        key_size = 64
+    else:
+        raise ValueError("unsupported KDF hash algorithm", hash_algorithm)
+
     ffi = FFI()
     ffi.cdef(DEF_gcry_kdf_derive)
     if (platform.system() == 'Darwin'):
@@ -47,9 +55,9 @@ def kdf_calc(pw_string, salt_byte, iterations):
         pw_byte = pw_string
     pw=ffi.new("char []", pw_byte)
     salt = ffi.new("char []", salt_byte)
-    kb = ffi.new("char []", 32)
+    kb = ffi.new("char []", key_size)
     r = libgcrypt.gcry_kdf_derive(pw, len(pw_string), GCRY_KDF_ITERSALTED_S2K,
-                                  GCRY_MD_SHA256, salt, 8, iterations, 32, kb)
+                                  hash_algorithm, salt, 8, iterations, key_size, kb)
     if r != 0:
         raise ValueError("libgcrypt error", r)
-    return ffi.unpack(kb, 32)
+    return ffi.unpack(kb, key_size)

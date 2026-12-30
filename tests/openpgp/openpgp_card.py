@@ -61,6 +61,7 @@ class OpenPGP_Card(object):
         self.__reader = reader
         self.attr = [ None, None, None ]
         self.__kdf_iters = None
+        self.__kdf_hash_algo = None
         self.__kdf_salt_user = None
         self.__kdf_salt_reset = None
         self.__kdf_salt_admin = None
@@ -84,19 +85,21 @@ class OpenPGP_Card(object):
             self.kdf_supported = True
 
     def configure_kdf(self, kdf_config):
-        self.kdf_data = kdf_config
         r = self.cmd_put_data(0x00, 0xf9, kdf_config)
-        if self.kdf_data == b"" or self.kdf_data == b"\x81\x01\x00":
+        if kdf_config == b"" or kdf_config == b"\x81\x01\x00":
             self.__kdf_iters = None
+            self.__kdf_hash_algo = None
             self.__kdf_salt_user = None
             self.__kdf_salt_reset = None
             self.__kdf_salt_admin = None
         else:
-            algo, subalgo, iters, salt_user, salt_reset, salt_admin, hash_user, hash_admin = parse_kdf_data(self.kdf_data)
+            algo, subalgo, iters, salt_user, salt_reset, salt_admin, hash_user, hash_admin = parse_kdf_data(kdf_config)
             self.__kdf_iters = iters
+            self.__kdf_hash_algo = subalgo
             self.__kdf_salt_user = salt_user
             self.__kdf_salt_reset = salt_reset
             self.__kdf_salt_admin = salt_admin
+        self.kdf_data = kdf_config
         return r
 
     def save_algo_attribute(self, keyno, attr):
@@ -111,7 +114,7 @@ class OpenPGP_Card(object):
             salt = self.__kdf_salt_user
             if who == 3 and self.__kdf_salt_admin:
                     salt = self.__kdf_salt_admin
-            pw_hash = kdf_calc(passwd, salt, self.__kdf_iters)
+            pw_hash = kdf_calc(passwd, salt, self.__kdf_iters, self.__kdf_hash_algo)
             return self.cmd_verify(who, pw_hash)
         else:
             return self.cmd_verify(who, passwd)
@@ -133,11 +136,11 @@ class OpenPGP_Card(object):
             if who == 3 and self.__kdf_salt_admin:
                     salt = self.__kdf_salt_admin
             if kdf_change <= 0:
-                hash_old = kdf_calc(passwd_old, salt, self.__kdf_iters)
+                hash_old = kdf_calc(passwd_old, salt, self.__kdf_iters, self.__kdf_hash_algo)
             else:
                 hash_old = passwd_old
             if kdf_change >= 0:
-                hash_new = kdf_calc(passwd_new, salt, self.__kdf_iters)
+                hash_new = kdf_calc(passwd_new, salt, self.__kdf_iters, self.__kdf_hash_algo)
             else:
                 hash_new = passwd_new
             return self.cmd_change_reference_data(who, hash_old + hash_new)
@@ -147,10 +150,8 @@ class OpenPGP_Card(object):
     # Higher layer SETUP_RESET_CODE possibly using KDF Data Object
     def setup_reset_code(self, resetcode):
         if self.__kdf_iters:
-            salt = self.__kdf_salt_user
-            if self.__kdf_salt_reset:
-                    salt = self.__kdf_salt_user
-            reset_hash = kdf_calc(resetcode, salt, self.__kdf_iters)
+            salt = self.__kdf_salt_reset or self.__kdf_salt_user
+            reset_hash = kdf_calc(resetcode, salt, self.__kdf_iters, self.__kdf_hash_algo)
             return self.cmd_put_data(0x00, 0xd3, reset_hash)
         else:
             return self.cmd_put_data(0x00, 0xd3, resetcode)
@@ -158,11 +159,9 @@ class OpenPGP_Card(object):
     # Higher layer reset passwd possibly using KDF Data Object
     def reset_passwd_by_resetcode(self, resetcode, pw1):
         if self.__kdf_iters:
-            salt = self.__kdf_salt_user
-            if self.__kdf_salt_reset:
-                    salt = self.__kdf_salt_user
-            reset_hash = kdf_calc(resetcode, salt, self.__kdf_iters)
-            pw1_hash = kdf_calc(pw1, self.__kdf_salt_user, self.__kdf_iters)
+            salt = self.__kdf_salt_reset or self.__kdf_salt_user
+            reset_hash = kdf_calc(resetcode, salt, self.__kdf_iters, self.__kdf_hash_algo)
+            pw1_hash = kdf_calc(pw1, self.__kdf_salt_user, self.__kdf_iters, self.__kdf_hash_algo)
             return self.cmd_reset_retry_counter(0, 0x81, reset_hash + pw1_hash)
         else:
             return self.cmd_reset_retry_counter(0, 0x81, resetcode + pw1)
@@ -170,7 +169,7 @@ class OpenPGP_Card(object):
     # Higher layer reset passwd possibly using KDF Data Object
     def reset_passwd_by_admin(self, pw1):
         if self.__kdf_iters:
-            pw1_hash = kdf_calc(pw1, self.__kdf_salt_user, self.__kdf_iters)
+            pw1_hash = kdf_calc(pw1, self.__kdf_salt_user, self.__kdf_iters, self.__kdf_hash_algo)
             return self.cmd_reset_retry_counter(2, 0x81, pw1_hash)
         else:
             return self.cmd_reset_retry_counter(2, 0x81, pw1)
@@ -477,46 +476,60 @@ class OpenPGP_Card(object):
             raise ValueError("%02x%02x" % (sw[0], sw[1]))
 
 def parse_kdf_data(kdf_data):
-    if len(kdf_data) == 90:
+    if len(kdf_data) < 12:
+        raise ValueError("length does not match", kdf_data)
+
+    if kdf_data[0:2] != b'\x81\x01' or kdf_data[2] != 0x03:
+        raise ValueError("unsupported KDF algorithm")
+    if kdf_data[3:5] != b'\x82\x01':
+        raise ValueError("data does not match")
+    subalgo = kdf_data[5]
+    if subalgo == 0x08:
+        hash_len = 32
+    elif subalgo == 0x0a:
+        hash_len = 64
+    else:
+        raise ValueError("unsupported KDF hash algorithm", subalgo)
+    if kdf_data[6:8] != b'\x83\x04':
+        raise ValueError("data does not match")
+    iters = unpack(">I", kdf_data[8:12])[0]
+    if iters == 0:
+        raise ValueError("KDF iteration count must be nonzero")
+
+    if len(kdf_data) == 26 + 2 * hash_len:
         single_salt = True
-    elif len(kdf_data) == 110:
+    elif len(kdf_data) == 46 + 2 * hash_len:
         single_salt = False
     else:
-        raise ValueError("length does not much", kdf_data)
+        raise ValueError("length does not match", kdf_data)
 
-    if kdf_data[0:2] != b'\x81\x01':
-        raise ValueError("data does not much")
     algo = kdf_data[2]
-    if kdf_data[3:5] != b'\x82\x01':
-        raise ValueError("data does not much")
-    subalgo = kdf_data[5]
-    if kdf_data[6:8] != b'\x83\x04':
-        raise ValueError("data does not much")
-    iters = unpack(">I", kdf_data[8:12])[0]
     if kdf_data[12:14] != b'\x84\x08':
-        raise ValueError("data does not much")
+        raise ValueError("data does not match")
     salt = kdf_data[14:22]
     if single_salt:
         salt_reset = None
         salt_admin = None
-        if kdf_data[22:24] != b'\x87\x20':
-            raise ValueError("data does not much")
-        hash_user = kdf_data[24:56]
-        if kdf_data[56:58] != b'\x88\x20':
-            raise ValueError("data does not much")
-        hash_admin = kdf_data[58:90]
+        if kdf_data[22:24] != bytes((0x87, hash_len)):
+            raise ValueError("data does not match")
+        hash_user = kdf_data[24:24 + hash_len]
+        admin_offset = 24 + hash_len
+        if kdf_data[admin_offset:admin_offset + 2] != bytes((0x88, hash_len)):
+            raise ValueError("data does not match")
+        hash_admin = kdf_data[admin_offset + 2:admin_offset + 2 + hash_len]
     else:
         if kdf_data[22:24] != b'\x85\x08':
-            raise ValueError("data does not much")
+            raise ValueError("data does not match")
         salt_reset = kdf_data[24:32]
         if kdf_data[32:34] != b'\x86\x08':
-            raise ValueError("data does not much")
+            raise ValueError("data does not match")
         salt_admin = kdf_data[34:42]
-        if kdf_data[42:44] != b'\x87\x20':
-            raise ValueError("data does not much")
-        hash_user = kdf_data[44:76]
-        if kdf_data[76:78] != b'\x88\x20':
-            raise ValueError("data does not much")
-        hash_admin = kdf_data[78:110]
+        if kdf_data[42:44] != bytes((0x87, hash_len)):
+            raise ValueError("data does not match")
+        hash_user = kdf_data[44:44 + hash_len]
+        admin_offset = 44 + hash_len
+        if kdf_data[admin_offset:admin_offset + 2] != bytes((0x88, hash_len)):
+            raise ValueError("data does not match")
+        hash_admin = kdf_data[admin_offset + 2:admin_offset + 2 + hash_len]
     return ( algo, subalgo, iters, salt, salt_reset, salt_admin,
              hash_user, hash_admin )
