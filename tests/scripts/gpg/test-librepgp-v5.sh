@@ -79,6 +79,7 @@ PY
 GNUPGHOME="$peer_home" gpg --batch --import "$public_key" >/dev/null || fail 'a separate GnuPG home could not import the v5 public key'
 GNUPGHOME="$peer_home" gpg --batch --yes --trust-model always --recipient "$test_email" --output "$encrypted" --encrypt "$message" || fail 'peer GnuPG could not encrypt to the v5 X448 card subkey'
 GNUPGHOME="$GNUPGHOME" gpgconf --kill all >/dev/null 2>&1 || true
+wait_for_card_status || fail 'GnuPG could not rediscover the card before Ed448 signing'
 : > "$PICO_OPENPGP_GPG_TEST_PINENTRY_LOG"
 gpg_test --yes --local-user "$test_email" --output "$signature" --detach-sign "$message" || fail 'GnuPG could not sign with the v5 Ed448 card key'
 grep -q '^user$' "$PICO_OPENPGP_GPG_TEST_PINENTRY_LOG" || fail 'GnuPG signing did not request the card user PIN'
